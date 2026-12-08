@@ -29,6 +29,7 @@ export const Route = createFileRoute("/entrar")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  loader: async () => ({ tenantId: await tenantPadraoDev() }),
   component: EntrarPage,
 });
 
@@ -42,7 +43,8 @@ function EntrarPage() {
   // UUID determinístico derivado de "tenant-dev". A versão anterior usava a
   // string literal, que não é UUID — e o caminho Postgres exige UUID em
   // `set_config('app.tenant_id', …)` e na chave estrangeira de `tenants`.
-  const [tenantId, setTenantId] = useState(tenantPadraoDev());
+  const { tenantId: tenantInicial } = Route.useLoaderData();
+  const [tenantId, setTenantId] = useState<string>(tenantInicial);
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const [carregando, setCarregando] = useState(false);
