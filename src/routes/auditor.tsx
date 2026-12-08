@@ -18,6 +18,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   AlertTriangle,
   CheckCircle2,
+  FileStack,
   FileText,
   FlaskConical,
   Info,
@@ -32,6 +33,7 @@ import { AnalyzerHeader } from "@/components/auditor/AnalyzerHeader";
 import { DecomposicaoBase } from "@/components/auditor/DecomposicaoBase";
 import { SimuladorNota } from "@/components/auditor/SimuladorNota";
 import { PainelDiagnostico } from "@/components/auditor/PainelDiagnostico";
+import { LoteAuditoria } from "@/components/auditor/LoteAuditoria";
 import {
   casoDeRelatorio,
   registrarCaso,
@@ -88,6 +90,7 @@ function AuditorPage() {
   const [selecionado, setSelecionado] = useState<AchadoAuditoria | null>(null);
   const [origem, setOrigem] = useState<"colado" | "simulado">("colado");
   const [recorrencia, setRecorrencia] = useState<RecorrenciaCaso | null>(null);
+  const [aba, setAba] = useState<"xml" | "lote" | "simular">("xml");
 
   const analisar = (xml: string, de: "colado" | "simulado" = "colado") => {
     if (!xml.trim()) {
@@ -145,10 +148,13 @@ function AuditorPage() {
         <span>O XML não é enviado a nenhum servidor.</span>
       </div>
 
-      <Tabs defaultValue="xml" className="space-y-4">
+      <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)} className="space-y-4">
         <TabsList>
           <TabsTrigger value="xml">
             <Upload className="mr-1 h-4 w-4" /> Enviar XML do ERP
+          </TabsTrigger>
+          <TabsTrigger value="lote">
+            <FileStack className="mr-1 h-4 w-4" /> Lote de XMLs
           </TabsTrigger>
           <TabsTrigger value="simular">
             <FlaskConical className="mr-1 h-4 w-4" /> Simular e gerar XML
@@ -211,6 +217,16 @@ function AuditorPage() {
               </div>
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="lote" className="space-y-4">
+          <LoteAuditoria
+            onAbrirDocumento={(xml) => {
+              setTexto(xml);
+              analisar(xml);
+              setAba("xml");
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="simular">

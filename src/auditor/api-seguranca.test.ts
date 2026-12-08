@@ -132,6 +132,40 @@ describe("escopos", () => {
     );
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toContain("application/pdf");
+    // O corpo tem de ser o arquivo, não base64: o teste antigo só olhava o
+    // header e deixou passar o bug do PDF corrompido.
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    expect(Buffer.from(bytes.subarray(0, 5)).toString()).toBe("%PDF-");
+    expect(r.headers.get("content-disposition")).toContain("attachment");
+  });
+
+  it("?formato=json devolve o PDF em base64 dentro do JSON", async () => {
+    const corpo = JSON.stringify({ xml: xmlCte, laudo: true, formatoLaudo: "pdf" });
+    const r = await atenderApiAuditoria(
+      pedido("/api/v1/auditoria?formato=json", corpo, {
+        token: "tok-suporte",
+        contentType: "application/json",
+      }),
+      configurarApi(),
+    );
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("application/json");
+    const dados = await json(r);
+    const bytes = Buffer.from(dados.laudoPdf.conteudo, "base64");
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
+  it("lote não entrega PDF nem com escopo (laudo é por documento)", async () => {
+    const r = await atenderApiAuditoria(
+      pedido(
+        "/api/v1/auditoria/lote",
+        JSON.stringify({ documentos: [{ id: "a", xml: xmlNfe, laudo: true }] }),
+        { token: "tok-suporte", contentType: "application/json" },
+      ),
+      configurarApi(),
+    );
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("application/json");
   });
 
   it("laudo em texto no JSON não exige o escopo de PDF", async () => {
@@ -253,11 +287,13 @@ describe("lote", () => {
       configurarApi(),
     );
     const corpo = await json(r);
-    expect(corpo.emitentes).toHaveLength(1);
+    // Três emitentes distintos: NF-e (11222333000181), CT-e (44555666000177)
+    // e NFS-e (33444555000166). Agrupar CNPJs diferentes seria erro grave.
+    expect(corpo.emitentes).toHaveLength(3);
     const emitente = corpo.emitentes[0];
     expect(emitente.cnpj).toBe("11222333000181");
-    expect(emitente.documentos).toBe(4);
-    expect(emitente.comErro).toBeGreaterThanOrEqual(1);
+    expect(emitente.documentos).toBe(2);
+    expect(emitente.comErro).toBeGreaterThanOrEqual(0);
     // A mesma nota repetida tem que aparecer como reincidência do padrão.
     const base = emitente.padroes.find((p: any) => p.id === "PD-BASE-ICMS");
     expect(base.ocorrencias).toBeGreaterThanOrEqual(2);

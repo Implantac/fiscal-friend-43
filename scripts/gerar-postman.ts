@@ -101,8 +101,29 @@ const collection = {
           ),
         },
         description:
-          "Resposta application/pdf em base64. Os headers `x-auditoria-veredito`, `x-auditoria-erros` e " +
-          "`x-auditoria-riscos` resumem o caso para o chamado.",
+          "Resposta `application/pdf` (arquivo binário, `content-disposition: attachment`) — no Postman use " +
+          "\"Send and Download\". Os headers `x-auditoria-veredito`, `x-auditoria-erros` e " +
+          "`x-auditoria-riscos` resumem o caso para o chamado. Para receber o PDF em base64 dentro do JSON, " +
+          "acrescente `?formato=json` à URL: o arquivo vem em `laudoPdf.conteudo`.",
+      },
+    },
+    {
+      name: "5b. Laudo em PDF como JSON (base64)",
+      request: {
+        method: "POST",
+        header: [{ key: "Content-Type", value: "application/json" }],
+        url: "{{baseUrl}}/api/v1/auditoria?formato=json",
+        body: {
+          mode: "raw",
+          raw: JSON.stringify(
+            { xml: nfeBaseErrada, laudo: true, formatoLaudo: "pdf", marca: "{{marca}}" },
+            null,
+            2,
+          ),
+        },
+        description:
+          "Mesmo PDF, entregue dentro do JSON em `laudoPdf.conteudo` (base64). Use quando o cliente HTTP não " +
+          "trabalha com resposta binária.",
       },
     },
     {

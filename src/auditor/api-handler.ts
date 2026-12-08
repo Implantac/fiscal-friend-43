@@ -43,7 +43,7 @@ export const LIMITE_CORPO_BYTES = 5_000_000;
 export const MAXIMO_DOCUMENTOS_LOTE = 50;
 
 /** Versão do serviço, exposta no health check. */
-export const VERSAO_SERVICO = "1.2.0";
+export const VERSAO_SERVICO = "1.3.0";
 
 export interface RequisicaoAuditoria {
   xml: string;
@@ -56,7 +56,11 @@ export interface RequisicaoAuditoria {
 export interface RespostaAuditoria {
   status: number;
   contentType: string;
-  /** JSON em texto ou PDF em base64 (`formatoLaudo: "pdf"`). */
+  /**
+   * JSON em texto. No modo `formatoLaudo: "pdf"` o corpo é o **JSON do laudo
+   * com o campo `laudoPdf`** (base64), e não o binário: o handler é testado
+   * sem servidor e não carrega bytes. A rota decodifica para `application/pdf`.
+   */
   corpo: string;
   headers?: Record<string, string>;
 }
@@ -176,23 +180,40 @@ export async function auditarRequisicao(req: RequisicaoAuditoria): Promise<Respo
   const payload = relatorioParaApi(relatorio, laudoTexto);
   payload.documento.familia = derivarFamiliaDaRaiz(req.xml, payload.documento.familia);
 
-  // PDF do laudo: devolvido como binário com o veredito nos headers de contexto.
+  // PDF do laudo. O handler devolve o PDF em base64 dentro do JSON (não o
+  // binário): quem tem JSON parseia, e a rota HTTP decodifica para o arquivo.
+  // A versão anterior devolvia base64 com Content-Type `application/pdf` — o
+  // cliente baixava um "PDF" que era texto base64, ilegível.
   if (req.laudo && req.formatoLaudo === "pdf") {
     const base64 = await gerarLaudoPdfBase64(relatorio, {
       ...(req.marca !== undefined ? { marca: req.marca } : {}),
       incluirTicket: true,
     });
-    return {
-      status: 200,
-      contentType: "application/pdf",
-      corpo: base64,
-      headers: {
+    const { texto: _texto, ...semTexto } = payload as RelatorioApi & { texto?: string };
+    return json(
+      200,
+      {
+        ...semTexto,
+        laudoPdf: {
+          formato: "pdf",
+          encoding: "base64",
+          bytes: Math.floor((base64.length * 3) / 4),
+          conteudo: base64,
+        },
+        veredito: {
+          titulo: relatorio.resumo.veredito,
+          aprovada: relatorio.resumo.erros === 0 && relatorio.resumo.riscos === 0,
+          erros: relatorio.resumo.erros,
+          riscos: relatorio.resumo.riscos,
+        },
+      },
+      {
         "x-auditoria-veredito": encodeURIComponent(relatorio.resumo.veredito),
         "x-auditoria-erros": String(relatorio.resumo.erros),
         "x-auditoria-riscos": String(relatorio.resumo.riscos),
         "x-auditoria-contrato": VERSAO_CONTRATO,
       },
-    };
+    );
   }
 
   if (req.incluirItens === false) {
@@ -418,19 +439,51 @@ function novoRequestId(opcoes: OpcoesHandler): string {
 function comHeadersComuns(
   resposta: RespostaAuditoria,
   extras: Record<string, string>,
+  bytesPdf = false,
 ): Response {
-  return new Response(resposta.corpo, {
-    status: resposta.status,
-    headers: {
-      "content-type": resposta.contentType,
-      "cache-control": "no-store",
-      ...resposta.headers,
-      ...extras,
-    },
-  });
+  const base = respostaHttp(resposta, bytesPdf);
+  const headers = new Headers(base.headers);
+  headers.set("cache-control", "no-store");
+  for (const [k, v] of Object.entries(extras)) headers.set(k, v);
+  return new Response(base.body, { status: base.status, headers });
 }
 
 /** Entrada do route handler do TanStack Start (Web Request/Response). */
+/**
+ * Converte o resultado do handler em `Response` HTTP.
+ *
+ * O handler é string-only (roda em teste sem servidor). O único caso em que
+ * string não basta é o PDF: o JSON traz `laudoPdf.conteudo` em base64 e aqui
+ * ele vira bytes de verdade, com `Content-Disposition` para o cliente salvar
+ * o arquivo em vez de abrir no navegador.
+ */
+function respostaHttp(resultado: RespostaAuditoria, bytesPdf: boolean): Response {
+  if (bytesPdf) {
+    const dados = JSON.parse(resultado.corpo) as {
+      laudoPdf?: { conteudo?: string };
+      documento?: { chave?: string | null; modelo?: string | null };
+    };
+    const b64 = dados.laudoPdf?.conteudo;
+    if (b64) {
+      const binario = Buffer.from(b64, "base64");
+      const nome = `laudo-${dados.documento?.chave ?? dados.documento?.modelo ?? "auditoria"}.pdf`;
+      return new Response(new Uint8Array(binario), {
+        status: resultado.status,
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": `attachment; filename="${nome}"`,
+          "content-length": String(binario.byteLength),
+          ...(resultado.headers ?? {}),
+        },
+      });
+    }
+  }
+  return new Response(resultado.corpo, {
+    status: resultado.status,
+    headers: { "content-type": resultado.contentType, ...(resultado.headers ?? {}) },
+  });
+}
+
 export async function atenderApiAuditoria(
   request: Request,
   opcoes: OpcoesHandler = {},
@@ -556,7 +609,15 @@ export async function atenderApiAuditoria(
   }
 
   const resultado = await auditarRequisicao({ xml, ...opcoesAuditoria });
-  return comHeadersComuns(resultado, { ...base, ...headersLimite });
+  // PDF sai como arquivo binário por padrão (é o que o ERP anexa ao chamado).
+  // Quem precisa do laudo dentro de um JSON pede `?formato=json` e recebe o
+  // mesmo PDF em `laudoPdf.conteudo` (base64).
+  const pediuJson = (url.searchParams.get("formato") ?? url.searchParams.get("entrega")) === "json";
+  return comHeadersComuns(
+    resultado,
+    { ...base, ...headersLimite },
+    opcoesAuditoria.formatoLaudo === "pdf" && !pediuJson,
+  );
 }
 
 /** CT-e e NFS-e não transportam modelo na extração; a raiz do XML resolve. */

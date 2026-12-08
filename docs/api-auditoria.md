@@ -1,4 +1,4 @@
-# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.2.0)
+# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.3.0)
 
 API para o ERP da softwarehouse enviar um XML fiscal e receber o **laudo de auditoria** já estruturado (achados, impacto em R$, correção e ticket pronto).
 
@@ -26,7 +26,7 @@ Opções (só no modo JSON):
 | Campo | Tipo | Efeito |
 |---|---|---|
 | `laudo` | boolean | inclui `laudoTexto` no payload (texto pronto para o ticket) |
-| `formatoLaudo` | `"texto" \| "pdf"` | com `"pdf"`, a resposta vira `application/pdf` (base64) |
+| `formatoLaudo` | `"texto" \| "pdf"` | com `"pdf"`, a resposta é o arquivo `application/pdf` (ver abaixo) |
 | `marca` | string | nome da softwarehouse no cabeçalho do PDF |
 | `incluirItens` | boolean | `false` omite o detalhamento item a item (payload menor) |
 
@@ -87,7 +87,7 @@ Janela deslizante de **60 requisições por minuto por token** (ajustável em `A
 {
   "ok": true,
   "servico": "fiscal-friend-43/auditoria",
-  "versaoServico": "1.2.0",
+  "versaoServico": "1.3.0",
   "versaoContrato": "1.0",
   "versaoTabelas": "NT 2025.002-RTC v1.60 (04/12/2026) · IT 2025.002 v1.71 (30/10/2026)",
   "autenticacao": "obrigatoria",
@@ -254,6 +254,39 @@ curl -X POST http://localhost:8080/api/v1/auditoria \
 2. ERP chama `POST /api/v1/auditoria` e exibe `resumo.veredito` + `achados[]` na tela de atendimento.
 3. Se `diagnosticos[]` não estiver vazio, o suporte já recebe a **causa provável e a correção** — sem escalar para o fiscal.
 4. Para fechar o chamado, gera o **laudo PDF** (`formatoLaudo: "pdf"`) e anexa.
+
+### Laudo em PDF: arquivo ou base64
+
+Com `"laudo": true, "formatoLaudo": "pdf"`, a rota devolve **o arquivo binário**
+(`content-type: application/pdf`, `content-disposition: attachment`) — é o que
+o ERP anexa ao chamado sem conversão:
+
+```bash
+curl -X POST "$BASE/api/v1/auditoria" \
+  -H "authorization: Bearer $TOKEN" -H "content-type: application/json" \
+  -d '{"xml": "…", "laudo": true, "formatoLaudo": "pdf"}' \
+  -o laudo.pdf
+```
+
+Quem consome em ambiente que só aceita JSON pede `?formato=json` e recebe o
+mesmo PDF dentro do corpo:
+
+```json
+{
+  "laudoPdf": { "formato": "pdf", "encoding": "base64", "bytes": 22460, "conteudo": "JVBERi0xLjMK…" },
+  "veredito": { "titulo": "…", "aprovada": false, "erros": 6, "riscos": 2 }
+}
+```
+
+O PDF exige o escopo `laudo`. O laudo em texto (`"laudo": true` sem
+`formatoLaudo`) continua vindo em `laudoTexto`, dentro do JSON, e não exige
+esse escopo.
+
+> **Correção (1.3.0).** Até a 1.2.0 a rota devolvia o base64 com
+> `content-type: application/pdf`: o cliente salvava um `.pdf` que era texto
+> base64 e não abria. O teste antigo conferia só o cabeçalho — passou verde
+> sobre um arquivo corrompido. Agora há teste que confere os bytes (`%PDF-`,
+> `startxref`, `%%EOF`) e o `content-disposition`.
 
 ### Limites atuais
 

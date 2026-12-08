@@ -3,6 +3,42 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado] — 2026-12-08 (lote na tela + PDF da API de verdade)
+
+Duas frentes funcionais: o suporte passa a auditar a pasta de XMLs do dia na
+própria tela, e a API passa a entregar o laudo em PDF que abre.
+
+ADICIONADO
+
+  - Aba "Lote de XMLs" em /auditor — arrasta até 200 arquivos, audita todos no
+    navegador (o XML não sai da máquina) e responde as duas perguntas do
+    chamado:
+      ranking de emitentes por impacto (documentos, erros, riscos, R$)
+      padrões reincidentes com o responsável técnico (cadastro × motor × nota)
+      filtros por erro/risco/limpo/ilegível; clique abre o laudo do documento
+      resumo copiável e download .txt para anexar ao chamado
+  - src/auditor/lote.ts — consolidação pura (agrupamento por CNPJ, soma em
+    bigint, reincidência) + 17 testes, incluindo um que compara o resultado da
+    tela com o `emitentes` da API: as duas implementações têm de concordar
+  - `@?formato=json` na rota de auditoria: PDF dentro do JSON, para quem não
+    aceita binário
+
+CORRIGIDO
+
+  - **PDF do laudo pela API era um arquivo corrompido**: a rota devolvia base64
+    com content-type application/pdf. Agora o binário é decodificado na rota,
+    com `content-disposition: attachment`. O teste antigo só olhava o
+    cabeçalho; os novos conferem `%PDF-`, `startxref` e `%%EOF`
+  - XML bem formado que **não é documento fiscal** (`<config>`…) entrava no
+    lote como "aprovado", porque o analisador aceita qualquer raiz. Em lote
+    agora é falha explícita
+  - `responsavel` saía como `motor_fiscal` cru na frase do gestor; passa a usar
+    o rótulo único do catálogo (`padroes.ts`), sem duplicar a tabela
+  - amostras de CT-e, NFS-e e NF-e compartilhavam o mesmo CNPJ fictício e o
+    ranking por emitente juntava três empresas numa só
+  - expectativas de teste: divergência de amostra é 1 risco (não erro);
+    `<x></x>` não lança; lote de 4 documentos tem 3 emitentes
+
 ## [Não publicado] — 2026-12-08 (NFS-e NT 009 + reincidência por emitente)
 
 Duas melhorias que atacam onde o cliente perde dinheiro silenciosamente: o

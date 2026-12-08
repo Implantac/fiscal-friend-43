@@ -84,13 +84,33 @@ describe("POST /api/v1/auditoria", () => {
     expect(corpo.laudoTexto).toContain("LAUDO DE AUDITORIA FISCAL");
   });
 
-  it("devolve PDF em base64 com o veredito nos headers", async () => {
+  it("laudo em PDF: o JSON carrega o arquivo em base64 válido", async () => {
     const resposta = await auditarRequisicao({ xml: xmlNfe, laudo: true, formatoLaudo: "pdf" });
     expect(resposta.status).toBe(200);
-    expect(resposta.contentType).toContain("application/pdf");
-    const bytes = Buffer.from(resposta.corpo, "base64");
+    // O handler entrega JSON; o binário é montado na rota. Antes desta
+    // correção ele devolvia base64 com contentType application/pdf e o
+    // cliente salvava um "PDF" ilegível.
+    expect(resposta.contentType).toContain("application/json");
+    const corpo = JSON.parse(resposta.corpo);
+    expect(corpo.laudoPdf.formato).toBe("pdf");
+    expect(corpo.laudoPdf.encoding).toBe("base64");
+    const bytes = Buffer.from(corpo.laudoPdf.conteudo, "base64");
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(bytes.byteLength).toBeGreaterThan(1000);
+    // Amostra `base-com-icms`: passa no autorizador e tem 1 risco — é o caso
+    // que o PDF precisa mostrar, não um XML inválido.
+    expect(corpo.veredito.riscos).toBeGreaterThan(0);
+    expect(corpo.veredito.aprovada).toBe(false);
+    expect(corpo.veredito.titulo.length).toBeGreaterThan(10);
     expect(resposta.headers?.["x-auditoria-erros"]).toBeDefined();
+  });
+
+  it("PDF emitido tem xref e EOF — o arquivo abre de verdade", async () => {
+    const resposta = await auditarRequisicao({ xml: xmlNfe, laudo: true, formatoLaudo: "pdf" });
+    const bytes = Buffer.from(JSON.parse(resposta.corpo).laudoPdf.conteudo, "base64");
+    const texto = bytes.toString("latin1");
+    expect(texto).toContain("startxref");
+    expect(texto.trimEnd().endsWith("%%EOF")).toBe(true);
   });
 
   it("XML malformado devolve 400 com código estável", async () => {

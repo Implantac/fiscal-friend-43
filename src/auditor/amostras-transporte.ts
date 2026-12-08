@@ -17,7 +17,7 @@ const CTE_CORRETO = `<?xml version="1.0" encoding="UTF-8"?>
     <tpAmb>2</tpAmb><procEmi>0</procEmi><verProc>ERP-AMOSTRA-1.0</verProc>
    </ide>
    <emit>
-    <CNPJ>11222333000181</CNPJ><xNome>Transportadora Exemplo Ltda</xNome>
+    <CNPJ>44555666000177</CNPJ><xNome>Transportadora Exemplo Ltda</xNome>
     <enderEmit><xLgr>Rodovia Exemplo</xLgr><nro>10</nro><xBairro>Distrito</xBairro><cMun>3550308</cMun><xMun>Sao Paulo</xMun><UF>SP</UF><CEP>01001000</CEP></enderEmit>
     <CRT>3</CRT>
    </emit>
@@ -59,7 +59,7 @@ const CTE_BASE_ERrada = `<?xml version="1.0" encoding="UTF-8"?>
  <CTe>
   <infCte Id="CTe35260311222333000181570010000000021000000011" versao="4.00">
    <ide><cUF>35</cUF><mod>57</mod><serie>1</serie><nCT>2</nCT><dhEmi>2026-05-10T09:00:00-03:00</dhEmi><tpAmb>2</tpAmb></ide>
-   <emit><CNPJ>11222333000181</CNPJ><xNome>Transportadora Exemplo Ltda</xNome><CRT>3</CRT></emit>
+   <emit><CNPJ>44555666000177</CNPJ><xNome>Transportadora Exemplo Ltda</xNome><CRT>3</CRT></emit>
    <dest><CNPJ>22333444000185</CNPJ><xNome>Cliente Exemplo SA</xNome></dest>
    <vPrest><vTPrest>1000.00</vTPrest><vRec>1000.00</vRec></vPrest>
    <imp>
@@ -85,7 +85,7 @@ const DPS_CORRETA = `<?xml version="1.0" encoding="UTF-8"?>
  <infDPS Id="DPS3550308211222333000181000000000000010" versao="1.01">
   <tpAmb>2</tpAmb><dhEmi>2026-04-20T10:00:00-03:00</dhEmi><dCompet>2026-04-20</dCompet>
   <cIndOp>100301</cIndOp>
-  <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
+  <prest><CNPJ>33444555000166</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
    <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>1</regApIBSCBSSN></regTrib>
   </prest>
   <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
@@ -118,7 +118,7 @@ const DPS_BASE_2027_ERRADA = `<?xml version="1.0" encoding="UTF-8"?>
  <infDPS Id="DPS3550308211222333000181000000000000011" versao="1.01">
   <tpAmb>2</tpAmb><dhEmi>2027-03-15T10:00:00-03:00</dhEmi><dCompet>2027-03-15</dCompet>
   <cIndOp>100301</cIndOp>
-  <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
+  <prest><CNPJ>33444555000166</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
    <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>1</regApIBSCBSSN></regTrib>
   </prest>
   <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
@@ -158,7 +158,7 @@ const DPS_DEFEITOS_NT009 = `<?xml version="1.0" encoding="UTF-8"?>
  <infDPS Id="DPS3550308211222333000181000000000000012" versao="1.01">
   <tpAmb>2</tpAmb><dhEmi>2026-06-10T09:00:00-03:00</dhEmi><dCompet>2026-06-10</dCompet>
   <cIndOp>10030</cIndOp>
-  <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
+  <prest><CNPJ>33444555000166</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
    <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>9</regApIBSCBSSN></regTrib>
   </prest>
   <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
