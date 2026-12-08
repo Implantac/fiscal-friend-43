@@ -90,6 +90,23 @@ Detalhes: [`docs/banco-de-dados.md`](docs/banco-de-dados.md) e
 | 6 | CT-e OS — modelo 67 | `/cte-os` |
 | 7 | MDF-e — modelo 58 | `/mdfe` |
 
+## Auditor de XML (2026-12-08) — o produto de suporte
+
+A tela `/auditor` recebe o XML do ERP (NF-e 55 / NFC-e 65) e devolve o laudo de
+auditoria tributária. O diferencial está no que a SEFAZ **não** confere: a regra
+UB16-10, que compararia a base do IBS/CBS com a composição do art. 12 da
+LC 214/2025, está como "implementação futura" e foi removida pela NT 2026.008.
+O autorizador valida apenas `valor = base × alíquota` — então uma nota com base
+errada é **autorizada** e continua errada.
+
+O auditor recalcula a base pela lei, compara com o `vBC` gravado, e aponta a
+divergência em reais, com linha, regra e correção. Também confere CST de
+IBS/CBS × cClassTrib (rej. 1024), alíquotas do ano, totalização e
+arredondamento. Quem não tem o XML pode gerar um cenário de teste na própria
+tela — inclusive com o defeito — e auditar.
+
+Base normativa de cada verificação: [`docs/auditor-ibs-cbs.md`](docs/auditor-ibs-cbs.md).
+
 ## Modo Desenvolvedor
 
 A alternância no cabeçalho liga, em tempo de execução, a camada de blueprint. Elementos

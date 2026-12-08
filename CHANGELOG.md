@@ -3,6 +3,99 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado] — 2026-12-08 (Auditor: catálogo, laudo e expansão CT-e/NFS-e)
+
+Continuação do auditor, na ordem pedida: operação, entrega e alcance.
+
+### 1. Catálogo de defeitos e memória de casos
+
+- `src/auditor/padroes.ts` — **11 padrões de defeito** com causa provável,
+  responsável técnico, passos de confirmação, correção, alcance e **ticket
+  pronto** (fundamento legal + evidências). O casamento é por sinais
+  obrigatórios (achados + contexto), e padrões coexistem quando o defeito é
+  sistêmico.
+- `src/auditor/memoria.ts` — histórico local de auditorias com assinatura do
+  conjunto de achados; a tela passa a avisar **"já vimos este caso"** com
+  contagem e datas. Guarda registro mínimo (sem XML e sem dados do
+  destinatário) em `localStorage`, coerente com a promessa de análise local.
+- `src/components/auditor/PainelDiagnostico.tsx` — o catálogo na tela, com
+  botão de ticket por padrão. 8 testes.
+
+### 2. Laudo em PDF
+
+- `src/auditor/laudo-pdf.ts` — laudo A4 com identificação, veredito, padrões,
+  tabela de achados e a **composição da base item a item** (no XML × pela base
+  do XML × pela base da lei). Marca da softwarehouse opcional. `laudoEmTexto()`
+  para tickets sem anexo. 2 testes.
+
+### 3. Expansão para CT-e (57/67) e NFS-e (DPS)
+
+- `src/auditor/extracao-cte-nfse.ts` — extração por família documental, com
+  detecção automática do modelo pelo XML.
+- **CT-e** (NT 2026.002 v1.01): grupo `imp/IBSCBS` único por documento, base =
+  prestação − ICMS, rejeição **310** e alíquota CBS 2026 (rejeição **326**).
+- **NFS-e** (NT 009 v1.01): lê CST/cClassTrib no posicionamento novo
+  (`trib`) e no antigo (`gIBSCBS`), e implementa a **fórmula que muda em
+  2027** — PIS/COFINS deixam de ser excluídos da base. ERP que congelou a
+  fórmula de 2026 passa a apurar base menor, e a Sefin não rejeita por isso.
+- 5 testes de expansão com amostras de CT-e e DPS.
+
+### Correções no caminho
+
+- O motor passou a aceitar `baseEspecifica` (fórmula própria por modelo), em vez
+  de forçar a fórmula de mercadoria da NF-e em todo documento.
+- Três campos da extração da NFS-e liam o pai em vez do próprio elemento
+  (`vServ`, `vISSQN`, `vPis`/`vCofins`) e zeravam a base. os testes de
+  expansão pegaram o defeito antes da tela.
+
+### Evidência
+
+- `tsc --noEmit`: 0 erros · `eslint`: 0 erros (6 warnings pré-existentes) ·
+  `vitest`: **404 passando, 13 pulados** (era 389) · `vite build`: exit 0.
+
+
+## [Não publicado] — 2026-12-08 (Auditor IBS/CBS — o produto de suporte)
+
+O objetivo do repositório deixou de ser só o simulador: **a equipe de suporte
+de uma softwarehouse precisa achar o erro de cálculo tributário no ERP a partir
+do XML do cliente**. O núcleo para isso está implementado e testado.
+
+### Adicionado
+
+- `src/auditor/` — auditoria de XML de NF-e/NFC-e:
+  - `parser.ts` — parser próprio com **número de linha** de cada tag (DOMParser
+    não roda em Node e não guarda linha), recusa de `DOCTYPE` (billion laughs);
+  - `tabelas.ts` — tabelas **versionadas** com fonte: 18 CST de IBS/CBS, 38
+    cClassTrib de uso corrente da v1.71, alíquotas por ano;
+  - `motor.ts` — recálculo com **dupla expectativa**: `esperadoSefaz` (base do
+    XML × alíquota) × `recalculadoLegal` (base da lei × alíquota);
+  - `analisar.ts` — 13 famílias de verificação com regra, rejeição, linha,
+    impacto em R$ e roteiro de atendimento;
+  - `simulacao-xml.ts` — gerador de cenário (a segunda porta de entrada).
+- Tela `/auditor` — upload/colar XML + aba "Simular e gerar XML", decomposição
+  da base centavo a centavo e resumo copiável para o ticket.
+- 5 amostras de demonstração e **21 testes novos** (389 no total).
+- `docs/auditor-ibs-cbs.md` — base normativa de cada verificação.
+
+### A descoberta que define o produto
+
+A regra **UB16-10** — a que conferiria se a base do IBS/CBS foi composta
+conforme o art. 12 da LC 214/2025 — está como "implementação futura" na NT
+2025.002 e foi **removida pela NT 2026.008**. O autorizador só confere
+`valor = base informada × alíquota`, com tolerância de 1 centavo.
+
+Ou seja: **nota autorizada com base errada é possível, e é o estado atual do
+sistema**. O erro clássico é o ERP incluir o ICMS na base do IBS/CBS (de 2026 a
+2032 o ICMS sai da base, art. 12, § 2º, V). O auditor recalcula a base pela lei
+e aponta a divergência — com a nota passando na SEFAZ.
+
+### Segurança de headers no preview
+
+`frame-ancestors 'none'` impede o iframe do preview da plataforma. O hook
+`cabecalhosSeguranca()` passou a abrir a moldura **apenas** quando `E2B_*` está
+presente no processo, mantendo a política fechada fora do sandbox.
+
+
 ## [Não publicado] — 2026-10-16 (Etapa 2.16 — classificador fiscal com tabelas oficiais)
 
 Continuação da frente de regras. O objetivo declarado era transformar o

@@ -26,6 +26,7 @@ import {
   Gauge,
   Rocket,
   FolderOpen,
+  Calculator as CalculatorIcon,
 } from "lucide-react";
 import { useSimulator } from "@/blueprint/SimulatorProvider";
 
@@ -82,6 +83,12 @@ const secoes = [
         label: "Conferir XML",
         desc: "Carregar NF-e com erro",
         icon: FileSearch,
+      },
+      {
+        to: "/auditor",
+        label: "Auditor IBS/CBS",
+        desc: "Recalcula base e tributos",
+        icon: CalculatorIcon,
       },
       {
         to: "/diagnostico-ia",

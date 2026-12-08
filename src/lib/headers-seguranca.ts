@@ -65,6 +65,37 @@ export const CSP = [
 ].join("; ");
 
 /**
+ * CSP e X-Frame-Options no ambiente de preview do sandbox.
+ *
+ * O preview da plataforma embute o app em iframe de um host `*.e2b.app`.
+ * `frame-ancestors 'none'` bloqueia exatamente isso, e o proxy de origem do
+ * preview também reescreve `X-Frame-Options` para SAMEORIGIN em alguns
+ * caminhos. O desenvolvimento local continua com a política fechada; apenas o
+ * build do sandbox (detectado por `E2B_*` no processo) abre a moldura para o
+ * domínio de preview. Fora do sandbox, nada muda.
+ */
+function hostsDePreview(): string[] | null {
+  const prefixo = process.env["E2B_SANDBOX_ID"];
+  const dominio = process.env["E2B_PREVIEW_DOMAIN"];
+  if (!prefixo || !dominio) return null;
+  return [`https://*.${dominio}`, `https://${prefixo}.${dominio}`];
+}
+
+export function cabecalhosSeguranca(): Record<string, string> {
+  const preview = hostsDePreview();
+  const csp = preview ? `${CSP}; frame-ancestors ${preview.join(" ")}` : CSP;
+  return {
+    "content-security-policy": csp.replace(
+      "frame-ancestors 'none'",
+      `frame-ancestors ${preview ? preview.join(" ") : "'none'"}`,
+    ),
+    // No preview, XFO precisa acompanhar CSP; fora dele, DENY.
+    "x-frame-options": preview ? "SAMEORIGIN" : "DENY",
+    "x-content-type-options": "nosniff",
+  };
+}
+
+/**
  * Cabeçalhos aplicados a toda resposta.
  *
  * `X-Frame-Options` é redundante com `frame-ancestors 'none'` e existe só para
@@ -72,10 +103,3 @@ export const CSP = [
  * host-independente. HSTS **não** é setado aqui: ele pertence ao termination de
  * TLS, e o host já o emite com `includeSubDomains`.
  */
-export function cabecalhosSeguranca(): Record<string, string> {
-  return {
-    "content-security-policy": CSP,
-    "x-frame-options": "DENY",
-    "x-content-type-options": "nosniff",
-  };
-}

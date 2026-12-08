@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcademiaRouteImport } from './routes/academia'
+import { Route as AuditorRouteImport } from './routes/auditor'
 import { Route as CenariosRouteImport } from './routes/cenarios'
 import { Route as CoberturaRouteImport } from './routes/cobertura'
 import { Route as ComeceAquiRouteImport } from './routes/comece-aqui'
@@ -47,6 +48,11 @@ const IndexRoute = IndexRouteImport.update({
 const AcademiaRoute = AcademiaRouteImport.update({
   id: '/academia',
   path: '/academia',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuditorRoute = AuditorRouteImport.update({
+  id: '/auditor',
+  path: '/auditor',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CenariosRoute = CenariosRouteImport.update({
@@ -188,6 +194,7 @@ const XmlLabRoute = XmlLabRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/academia': typeof AcademiaRoute
+  '/auditor': typeof AuditorRoute
   '/cenarios': typeof CenariosRoute
   '/cobertura': typeof CoberturaRoute
   '/comece-aqui': typeof ComeceAquiRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academia': typeof AcademiaRoute
+  '/auditor': typeof AuditorRoute
   '/cenarios': typeof CenariosRoute
   '/cobertura': typeof CoberturaRoute
   '/comece-aqui': typeof ComeceAquiRoute
@@ -251,6 +259,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/academia': typeof AcademiaRoute
+  '/auditor': typeof AuditorRoute
   '/cenarios': typeof CenariosRoute
   '/cobertura': typeof CoberturaRoute
   '/comece-aqui': typeof ComeceAquiRoute
@@ -284,6 +293,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/academia'
+    | '/auditor'
     | '/cenarios'
     | '/cobertura'
     | '/comece-aqui'
@@ -315,6 +325,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/academia'
+    | '/auditor'
     | '/cenarios'
     | '/cobertura'
     | '/comece-aqui'
@@ -346,6 +357,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/academia'
+    | '/auditor'
     | '/cenarios'
     | '/cobertura'
     | '/comece-aqui'
@@ -378,6 +390,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcademiaRoute: typeof AcademiaRoute
+  AuditorRoute: typeof AuditorRoute
   CenariosRoute: typeof CenariosRoute
   CoberturaRoute: typeof CoberturaRoute
   ComeceAquiRoute: typeof ComeceAquiRoute
@@ -421,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/academia'
       fullPath: '/academia'
       preLoaderRoute: typeof AcademiaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auditor': {
+      id: '/auditor'
+      path: '/auditor'
+      fullPath: '/auditor'
+      preLoaderRoute: typeof AuditorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/cenarios': {
@@ -618,6 +638,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcademiaRoute: AcademiaRoute,
+  AuditorRoute: AuditorRoute,
   CenariosRoute: CenariosRoute,
   CoberturaRoute: CoberturaRoute,
   ComeceAquiRoute: ComeceAquiRoute,
