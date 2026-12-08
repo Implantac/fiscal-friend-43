@@ -330,6 +330,20 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
   const cServ = serv ? (descendente(serv, "cServ") ?? null) : null;
   const codTrib = cServ ? textoDe(cServ, "cTribNac") : null;
 
+  /* --- campos da NT 009 que geram rejeição na Sefin Nacional --- */
+  // cIndOp fica em infDPS; NBS em serv/cServ ou infoCompl.
+  const cIndOp = raizInf ? (textoDe(raizInf, "cIndOp") ?? null) : null;
+  const nbs =
+    (cServ ? (textoDe(cServ, "cNBS") ?? textoDe(cServ, "NBS")) : null) ??
+    (serv ? (descendente(serv, "cNBS")?.texto ?? null) : null) ??
+    (raizInf ? (descendente(raizInf, "cNBS")?.texto ?? null) : null);
+  // ind_gIBSCBS diz se o detalhamento deve existir (0 = não deve, p/ CST 400/410/800/811/820).
+  const indGIbsCbs = ibsEl ? (ibsEl.atributos["ind_gIBSCBS"] ?? textoDe(ibsEl, "ind_gIBSCBS") ?? null) : null;
+  const indGTribRegular = tribGrupo ? (textoDe(tribGrupo, "ind_gTribRegular") ?? null) : null;
+  const ajuste = trib ? filho(trib, "gIBSCBSAjuste") : null;
+  const regTribNfse = prest ? filho(prest, "regTrib") : null;
+  const regApIBSCBSSN = regTribNfse ? (textoDe(regTribNfse, "regApIBSCBSSN") ?? null) : null;
+
   const item: ItemAuditado = {
     ...itemUnico(raizInf?.linha ?? raiz.linha, "Serviço (NFS-e)", null),
     vServ,
@@ -425,6 +439,16 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
       nome: toma ? textoDe(toma, "xNome") : null,
       uf: null,
       indIEDest: null,
+    },
+    nfse: {
+      cIndOp,
+      cTribNac: codTrib,
+      nbs,
+      indGIbsCbs,
+      indGTribRegular,
+      regApIBSCBSSN,
+      temAjusteBase: ajuste != null,
+      vCalcAjusteBCIBSCBS: ajuste ? textoDe(ajuste, "vCalcAjusteBCIBSCBS") : null,
     },
     itens: [item],
     totais: {

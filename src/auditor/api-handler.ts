@@ -43,7 +43,7 @@ export const LIMITE_CORPO_BYTES = 5_000_000;
 export const MAXIMO_DOCUMENTOS_LOTE = 50;
 
 /** Versão do serviço, exposta no health check. */
-export const VERSAO_SERVICO = "1.1.0";
+export const VERSAO_SERVICO = "1.2.0";
 
 export interface RequisicaoAuditoria {
   xml: string;
@@ -211,6 +211,18 @@ export interface ItemLote {
   erro: { codigo: string; mensagem: string } | null;
 }
 
+/** Reincidência por emitente — o que o gestor da softwarehouse usa para priorizar. */
+export interface ResumoEmitente {
+  cnpj: string | null;
+  nome: string | null;
+  documentos: number;
+  comErro: number;
+  comRisco: number;
+  divergenciaCentavos: number;
+  /** Padrões de defeito reconhecidos neste emitente, com a contagem. */
+  padroes: { id: string; nome: string; ocorrencias: number }[];
+}
+
 export interface RespostaLote {
   versaoContrato: string;
   versaoTabelas: string;
@@ -221,6 +233,8 @@ export interface RespostaLote {
   /** Soma das divergências dos documentos auditados com sucesso. */
   divergenciaTotal: { centavos: number; texto: string };
   resultados: ItemLote[];
+  /** Ranking por emitente, do maior impacto para o menor. */
+  emitentes: ResumoEmitente[];
 }
 
 /**
@@ -245,6 +259,7 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
 
   const resultados: ItemLote[] = [];
   let divergenciaTotal = 0;
+  const porEmitente = new Map<string, ResumoEmitente & { _padroes: Map<string, { nome: string; n: number }> }>();
 
   for (const doc of parseado.data.documentos) {
     const resposta = await auditarRequisicao({
@@ -257,6 +272,31 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
       const relatorio = JSON.parse(resposta.corpo) as RelatorioApi;
       divergenciaTotal += relatorio.resumo.divergenciaTributaria.centavos;
       resultados.push({ id: doc.id ?? null, status: 200, relatorio, erro: null });
+
+      // Acumula reincidência: mesma base de clientes tende a repetir o defeito.
+      const cnpj = relatorio.documento.emitente.cnpj ?? "(sem CNPJ)";
+      const atual =
+        porEmitente.get(cnpj) ??
+        ({
+          cnpj: relatorio.documento.emitente.cnpj,
+          nome: relatorio.documento.emitente.nome,
+          documentos: 0,
+          comErro: 0,
+          comRisco: 0,
+          divergenciaCentavos: 0,
+          padroes: [],
+          _padroes: new Map<string, { nome: string; n: number }>(),
+        } as ResumoEmitente & { _padroes: Map<string, { nome: string; n: number }> });
+      atual.documentos += 1;
+      if (relatorio.resumo.erros > 0) atual.comErro += 1;
+      if (relatorio.resumo.riscos > 0) atual.comRisco += 1;
+      atual.divergenciaCentavos += relatorio.resumo.divergenciaTributaria.centavos;
+      for (const d of relatorio.diagnosticos) {
+        const anterior = atual._padroes.get(d.id) ?? { nome: d.nome, n: 0 };
+        anterior.n += 1;
+        atual._padroes.set(d.id, anterior);
+      }
+      porEmitente.set(cnpj, atual);
     } else {
       const corpoErro = safeJson(resposta.corpo);
       const erro = (corpoErro?.["erro"] as { codigo?: string; mensagem?: string } | undefined) ?? undefined;
@@ -285,6 +325,17 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
       texto: `R$ ${formatarCentavos(divergenciaTotal)}`,
     },
     resultados,
+    emitentes: [...porEmitente.values()]
+      .map(({ _padroes, ...resto }) => ({
+        ...resto,
+        padroes: [..._padroes.entries()]
+          .map(([id, v]) => ({ id, nome: v.nome, ocorrencias: v.n }))
+          .sort((a, b) => b.ocorrencias - a.ocorrencias),
+      }))
+      .sort(
+        (a, b) =>
+          b.divergenciaCentavos - a.divergenciaCentavos || b.documentos - a.documentos,
+      ),
   };
   return json(200, lote);
 }

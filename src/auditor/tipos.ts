@@ -242,6 +242,11 @@ export interface DocumentoAuditado {
   };
   itens: ItemAuditado[];
   totais: TotaisAuditados;
+  /**
+   * Campos próprios da NFS-e (NT 009). Opcionais porque NF-e e CT-e não os têm.
+   * O suporte procura por eles quando a prefeitura rejeita a DPS.
+   */
+  nfse?: NfseExtras;
 }
 
 /* -------------------------------------------------------- recálculo/relatório */
@@ -296,6 +301,29 @@ export interface ItemRecalculado {
   tributos: TributoRecalculado[];
   /** Motivo pelo qual o recálculo não foi feito (ex.: alíquota pendente). */
   bloqueio: string | null;
+}
+
+/**
+ * Dados da DPS que não existem nas outras famílias e que geram rejeição na
+ * Sefin Nacional quando faltam ou estão incoerentes (NT 009).
+ */
+export interface NfseExtras {
+  /** `cIndOp` — código de operação do Anexo VII. Obrigatório. */
+  cIndOp: string | null;
+  /** `cTribNac` — código de tributação nacional do serviço. */
+  cTribNac: string | null;
+  /** NBS (Nomenclatura Brasileira de Serviços). Obrigatória quando há IBS/CBS. */
+  nbs: string | null;
+  /** `ind_gIBSCBS`: 0 = sem detalhamento (CST 400/410/800/811/820), 1 = com. */
+  indGIbsCbs: string | null;
+  /** `ind_gTribRegular`: declaração de tributação regular. */
+  indGTribRegular: string | null;
+  /** Regime do Simples na NFS-e (`regApIBSCBSSN`): 1, 2 ou 3. */
+  regApIBSCBSSN: string | null;
+  /** Há bloco de ajuste da base (`gIBSCBSAjuste`). */
+  temAjusteBase: boolean;
+  /** `vCalcAjusteBCIBSCBS` quando declarado. */
+  vCalcAjusteBCIBSCBS: string | null;
 }
 
 export interface ResumoAuditoria {

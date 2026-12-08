@@ -431,6 +431,99 @@ export const PADROES: PadraoDefeito[] = [
         ].join("\n"),
     },
   },
+
+  /* --------------------------------------------------------------- NFS-e */
+
+  {
+    id: "PD-NFSE-DETALHAMENTO",
+    nome: "Emissor de DPS com a regra de `ind_gIBSCBS` invertida ou fixa",
+    resumo:
+      "O ERP adaptou o emissor de NF-e para DPS e deixou `ind_gIBSCBS` fixo (ou derivado errado do CST). O serviço sai sem IBS/CBS destacado ou detalhado onde não devia.",
+    alcance: "todos_os_clientes",
+    responsavel: "emissor_xml",
+    causaProvavel:
+      "`ind_gIBSCBS` está fixo em 0 (ou em 1) no template da DPS, em vez de derivar do CST. Como a Sefin Nacional calcula o tributo na autorização, a nota pode ser autorizada com o serviço efetivamente sem IBS/CBS.",
+    sinais: { achados: ["NFSE-IND-NAO-DETALHA", "NFSE-IND-DETALHA-INDEVIDO"] },
+    passosConfirmacao: [
+      "Conferir no template da DPS como `ind_gIBSCBS` é preenchido (fixo ou derivado do CST).",
+      "Testar com um CST de tributação integral (000): o campo deve sair 1.",
+      "Testar com CST 400: o campo deve sair 0 e o grupo detalhado não deve existir.",
+    ],
+    correcao:
+      "Derivar `ind_gIBSCBS` do CST no motor de emissão: 1 para CST de tributação, 0 para CST 400/410/800/811/820.",
+    ticket: {
+      titulo: "DPS com ind_gIBSCBS incoerente com o CST",
+      corpo: (_ctx, ev) =>
+        [
+          "**Defeito:** o campo `ind_gIBSCBS` da DPS não acompanha o CST — sai sem o detalhamento do IBS/CBS (ou com detalhamento indevido).",
+          "",
+          "**Evidências:**",
+          ...ev.map((e) => `- ${e.rotulo}: ${e.valor}`),
+          "",
+          "**Correção esperada:** derivar o campo do CST, não fixar no template. Validar com CST 000 (deve ser 1) e CST 400 (deve ser 0).",
+        ].join("\n"),
+    },
+  },
+  {
+    id: "PD-NFSE-CLASSIFICACAO",
+    nome: "DPS sem os campos de classificação da NT 009 (cIndOp, NBS)",
+    resumo:
+      "A nota é emitida sem `cIndOp` ou sem NBS. O layout passou a exigi-los, e a DPS é rejeitada na origem.",
+    alcance: "todos_os_clientes",
+    responsavel: "cadastro_produto",
+    causaProvavel:
+      "O cadastro de serviço do ERP não ganhou os campos novos da NT 009. O emissor manda a DPS no formato anterior e a prefeitura/ADN rejeita.",
+    sinais: { achados: ["NFSE-CINDOP-AUSENTE", "NFSE-CINDOP-FORMATO", "NFSE-NBS-AUSENTE"] },
+    passosConfirmacao: [
+      "Confirmar se o cadastro de serviço tem `cIndOp` e NBS preenchidos.",
+      "Conferir se o `cIndOp` tem 6 dígitos (Anexo VII da NT 009).",
+      "Confirmar que a NBS tem 9 dígitos e corresponde ao serviço.",
+    ],
+    correcao:
+      "Completar o cadastro de serviços com `cIndOp` (Anexo VII) e NBS, e passar a exigir os campos na inclusão de serviço novo.",
+    ticket: {
+      titulo: "DPS sem classificação NT 009 (cIndOp/NBS)",
+      corpo: (_ctx, ev) =>
+        [
+          "**Defeito:** a DPS está sendo enviada sem os campos novos de classificação da NT 009 (cIndOp e/ou NBS).",
+          "",
+          "**Evidências:**",
+          ...ev.map((e) => `- ${e.rotulo}: ${e.valor}`),
+          "",
+          "**Correção esperada:** completar o cadastro de serviço (cIndOp do Anexo VII + NBS) e obrigar o preenchimento no cadastro novo.",
+        ].join("\n"),
+    },
+  },
+  {
+    id: "PD-NFSE-REGIME-SIMPLES",
+    nome: "Regime do Simples na DPS fora do domínio",
+    resumo:
+      "`regApIBSCBSSN` recebeu valor fora de 1, 2 ou 3 — geralmente o código do regime do ICMS (CRT) usado por engano.",
+    alcance: "lote",
+    responsavel: "cadastro_produto",
+    causaProvavel:
+      "O ERP reaproveitou o código de regime do ICMS (CRT 1/2/3) no campo que a NT 009 criou para a forma de apuração do IBS/CBS no Simples.",
+    sinais: { achados: ["NFSE-REGIME-SN"] },
+    passosConfirmacao: [
+      "Conferir o valor gravado em `regApIBSCBSSN`.",
+      "Comparar com a tabela da NT 009 (1, 2 ou 3) — não é o CRT.",
+    ],
+    correcao:
+      "Parametrizar `regApIBSCBSSN` com os valores da NT 009 e separar do campo de regime do ICMS.",
+    ticket: {
+      titulo: "regApIBSCBSSN inválido na DPS",
+      corpo: (_ctx, ev) =>
+        [
+          "**Defeito:** o campo `regApIBSCBSSN` recebeu valor fora de 1/2/3.",
+          "",
+          "**Evidências:**",
+          ...ev.map((e) => `- ${e.rotulo}: ${e.valor}`),
+          "",
+          "**Correção esperada:** usar os valores da NT 009 (não o CRT do ICMS).",
+        ].join("\n"),
+    },
+  },
+
 ];
 
 export interface DiagnosticoPadrao {

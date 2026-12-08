@@ -25,6 +25,7 @@ import { CCLASSTRIB, CST_IBS_CBS, VERSAO_TABELAS, cstDoCclasstrib } from "./tabe
 import { aliquotasReferencia, divergenciaTotal, moneyDe, recalcularItem } from "./motor";
 import { diagnosticar } from "./padroes";
 import { extrairCte, extrairNfse, baseNfseEsperada } from "./extracao-cte-nfse";
+import { verificarNfse } from "./regras-nfse";
 import type {
   AchadoAuditoria,
   BlocoIbsCbs,
@@ -1109,6 +1110,7 @@ export function analisarXml(texto: string, opcoes: OpcoesAnalise = {}): Relatori
 
   const achados: AchadoAuditoria[] = [
     ...verificarEstrutura(documento, raiz, familia),
+    ...verificarNfse(documento),
     ...observacoes.map((texto, i) =>
       criarAchado({
         id: `MODELO-OBS-${i}`,

@@ -238,6 +238,51 @@ describe("lote", () => {
     expect((await json(r)).erro.mensagem).toContain(String(MAXIMO_DOCUMENTOS_LOTE));
   });
 
+  it("agrupa por emitente e ordena pelo impacto (reincidência)", async () => {
+    const r = await atenderApiAuditoria(
+      pedido(
+        "/api/v1/auditoria/lote",
+        corpos([
+          { id: "a", xml: xmlNfe },
+          { id: "b", xml: xmlNfe },
+          { id: "c", xml: xmlCte },
+          { id: "d", xml: AMOSTRAS_TRANSPORTE.dpsDefeitosNt009.xml },
+        ]),
+        { token: "tok-suporte", contentType: "application/json" },
+      ),
+      configurarApi(),
+    );
+    const corpo = await json(r);
+    expect(corpo.emitentes).toHaveLength(1);
+    const emitente = corpo.emitentes[0];
+    expect(emitente.cnpj).toBe("11222333000181");
+    expect(emitente.documentos).toBe(4);
+    expect(emitente.comErro).toBeGreaterThanOrEqual(1);
+    // A mesma nota repetida tem que aparecer como reincidência do padrão.
+    const base = emitente.padroes.find((p: any) => p.id === "PD-BASE-ICMS");
+    expect(base.ocorrencias).toBeGreaterThanOrEqual(2);
+  });
+
+  it("emitentes vêm ordenados do maior impacto para o menor", async () => {
+    const r = await atenderApiAuditoria(
+      pedido(
+        "/api/v1/auditoria/lote",
+        corpos([
+          { id: "a", xml: xmlNfe },
+          { id: "b", xml: AMOSTRAS_TRANSPORTE.dpsDefeitosNt009.xml },
+        ]),
+        { token: "tok-suporte", contentType: "application/json" },
+      ),
+      configurarApi(),
+    );
+    const corpo = await json(r);
+    for (let i = 1; i < corpo.emitentes.length; i++) {
+      expect(corpo.emitentes[i - 1].divergenciaCentavos).toBeGreaterThanOrEqual(
+        corpo.emitentes[i].divergenciaCentavos,
+      );
+    }
+  });
+
   it("lote não aceita XML cru (precisa de identificadores)", async () => {
     const r = await atenderApiAuditoria(
       pedido("/api/v1/auditoria/lote", xmlCte, { token: "tok-suporte" }),

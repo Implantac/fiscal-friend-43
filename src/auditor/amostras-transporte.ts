@@ -84,17 +84,18 @@ const DPS_CORRETA = `<?xml version="1.0" encoding="UTF-8"?>
 <DPS versao="1.01" xmlns="http://www.sped.fazenda.gov.br/nfse">
  <infDPS Id="DPS3550308211222333000181000000000000010" versao="1.01">
   <tpAmb>2</tpAmb><dhEmi>2026-04-20T10:00:00-03:00</dhEmi><dCompet>2026-04-20</dCompet>
+  <cIndOp>100301</cIndOp>
   <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
-   <regTrib><opSimpNac>2</opSimpNac></regTrib>
+   <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>1</regApIBSCBSSN></regTrib>
   </prest>
   <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
-  <serv><cServ><cTribNac>010701</cTribNac><xDescServ>Consultoria em TI</xDescServ></cServ></serv>
+  <serv><cServ><cTribNac>010701</cTribNac><cNBS>115021000</cNBS><xDescServ>Consultoria em TI</xDescServ></cServ></serv>
   <valores>
    <vServPrest><vServ>1000.00</vServ></vServPrest>
    <tribMun><tribISSQN>1</tribISSQN><vISSQN>50.00</vISSQN></tribMun>
    <tribFed><vPis>6.50</vPis><vCofins>30.00</vCofins></tribFed>
   </valores>
-  <IBSCBS>
+  <IBSCBS ind_gIBSCBS="1">
    <valores>
     <trib>
      <CST>000</CST>
@@ -116,17 +117,18 @@ const DPS_BASE_2027_ERRADA = `<?xml version="1.0" encoding="UTF-8"?>
 <DPS versao="1.01" xmlns="http://www.sped.fazenda.gov.br/nfse">
  <infDPS Id="DPS3550308211222333000181000000000000011" versao="1.01">
   <tpAmb>2</tpAmb><dhEmi>2027-03-15T10:00:00-03:00</dhEmi><dCompet>2027-03-15</dCompet>
+  <cIndOp>100301</cIndOp>
   <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
-   <regTrib><opSimpNac>2</opSimpNac></regTrib>
+   <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>1</regApIBSCBSSN></regTrib>
   </prest>
   <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
-  <serv><cServ><cTribNac>010701</cTribNac><xDescServ>Consultoria em TI</xDescServ></cServ></serv>
+  <serv><cServ><cTribNac>010701</cTribNac><cNBS>115021000</cNBS><xDescServ>Consultoria em TI</xDescServ></cServ></serv>
   <valores>
    <vServPrest><vServ>1000.00</vServ></vServPrest>
    <tribMun><tribISSQN>1</tribISSQN><vISSQN>50.00</vISSQN></tribMun>
    <tribFed><vPis>6.50</vPis><vCofins>30.00</vCofins></tribFed>
   </valores>
-  <IBSCBS>
+  <IBSCBS ind_gIBSCBS="1">
    <valores>
     <trib>
      <CST>000</CST>
@@ -144,9 +146,42 @@ const DPS_BASE_2027_ERRADA = `<?xml version="1.0" encoding="UTF-8"?>
  </infDPS>
 </DPS>`;
 
+
+/**
+ * DPS com os três defeitos clássicos de quem adaptou o emissor de NF-e:
+ *   - `ind_gIBSCBS = 0` num CST que exige detalhamento (E0901)
+ *   - `cClassTrib` com prefixo diferente do CST (rej. 1024)
+ *   - NBS ausente e `cIndOp` fora do formato de 6 dígitos
+ */
+const DPS_DEFEITOS_NT009 = `<?xml version="1.0" encoding="UTF-8"?>
+<DPS versao="1.01" xmlns="http://www.sped.fazenda.gov.br/nfse">
+ <infDPS Id="DPS3550308211222333000181000000000000012" versao="1.01">
+  <tpAmb>2</tpAmb><dhEmi>2026-06-10T09:00:00-03:00</dhEmi><dCompet>2026-06-10</dCompet>
+  <cIndOp>10030</cIndOp>
+  <prest><CNPJ>11222333000181</CNPJ><xNome>Prestadora Exemplo Ltda</xNome>
+   <regTrib><opSimpNac>2</opSimpNac><regApIBSCBSSN>9</regApIBSCBSSN></regTrib>
+  </prest>
+  <toma><CNPJ>22333444000185</CNPJ><xNome>Tomador Exemplo SA</xNome></toma>
+  <serv><cServ><cTribNac>010701</cTribNac><xDescServ>Consultoria em TI</xDescServ></cServ></serv>
+  <valores>
+   <vServPrest><vServ>1000.00</vServ></vServPrest>
+   <tribMun><tribISSQN>1</tribISSQN><vISSQN>50.00</vISSQN></tribMun>
+  </valores>
+  <IBSCBS ind_gIBSCBS="0">
+   <valores>
+    <trib>
+     <CST>000</CST>
+     <cClassTrib>200001</cClassTrib>
+    </trib>
+   </valores>
+  </IBSCBS>
+ </infDPS>
+</DPS>`;
+
 export const AMOSTRAS_TRANSPORTE = {
   cteCorreto: { nome: "CT-e correto", xml: CTE_CORRETO },
   cteBaseErrada: { nome: "CT-e com ICMS na base", xml: CTE_BASE_ERrada },
   dpsCorreta: { nome: "NFS-e (DPS) correta 2026", xml: DPS_CORRETA },
   dpsBase2027: { nome: "NFS-e 2027 com fórmula de 2026", xml: DPS_BASE_2027_ERRADA },
+  dpsDefeitosNt009: { nome: "NFS-e com defeitos da NT 009", xml: DPS_DEFEITOS_NT009 },
 };

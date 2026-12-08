@@ -3,6 +3,41 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado] — 2026-12-08 (NFS-e NT 009 + reincidência por emitente)
+
+Duas melhorias que atacam onde o cliente perde dinheiro silenciosamente: o
+emissor de NFS-e que mandou os campos novos errados **sem ser rejeitado**, e o
+gestor que recebe 50 laudos e não consegue ver que o problema é um só.
+
+ADICIONADO
+
+  - src/auditor/regras-nfse.ts — 8 regras próprias da NFS-e (NT 009), com o
+    código de rejeição oficial de cada uma:
+      NFSE-CINDOP-AUSENTE (E0855), NFSE-CINDOP-FORMATO (E1235),
+      NFSE-NBS-AUSENTE (E0322), NFSE-IND-NAO-DETALHA (E0901),
+      NFSE-IND-DETALHA-INDEVIDO (E0901), NFSE-DETALHE-SEM-GRUPO (E0958),
+      NFSE-CST-CCLASSTRIB (1024), NFSE-REGIME-SN (E1235)
+      amostra `dpsDefeitosNt009` na tela do auditor
+      15 testes (sem falso positivo na DPS correta; NF-e/CT-e intactos)
+  - DocumentoAuditado.nfse — extração do cIndOp, cNBS, ind_gIBSCBS,
+    regApIBSCBSSN e ajuste de base a partir da DPS
+  - `emitentes` no POST /api/v1/auditoria/lote — ranking de reincidência por
+    CNPJ do emitente: documentos, com erro, com risco, divergência acumulada
+    e quantas vezes cada padrão apareceu (2 testes)
+
+ADICIONADO NO CATÁLOGO (10 → 13 padrões)
+
+  - PD-NFSE-DETALHAMENTO — emissor de DPS com ind_gIBSCBS invertido ou fixo
+  - PD-NFSE-CLASSIFICACAO — DPS sem cIndOp/NBS
+  - PD-NFSE-REGIME-SIMPLES — regApIBSCBSSN fora do domínio
+
+NOTA
+
+  A regra não valida o domínio completo do Anexo VII (centenas de cIndOp) nem o
+  vínculo NBS × cTribNac — confere formato, presença e coerência entre campos.
+  Suficiente para separar "ERP desatualizado" de "nota errada". Serviço de valor
+  autorizado sem destaque de IBS/CBS não é rejeitado pela Sefin: é achado nosso.
+
 ## [Não publicado] — 2026-12-08 (API: autenticação, lote e operação)
 
 A API deixou de ser um piloto aberto e passou a ter o mínimo para a

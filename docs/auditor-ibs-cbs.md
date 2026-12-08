@@ -266,3 +266,51 @@ até 2026:   vBC = vServ − descIncond − ajustes − vISSQN − vPIS − vCOF
 - CT-e OS (67) usa o mesmo `imp/IBSCBS` do CT-e, mas tem leiaute próprio de
   prestação; a extração foi escrita para o 57 e trata o 67 pelo mesmo caminho.
 - MDF-e (58) segue fora do escopo.
+
+## 11. Regras próprias da NFS-e (NT 009)
+
+A DPS não é uma NF-e com outro nome e o emissor que só trocou o leiaute erra
+exatamente nos campos novos. A regra que governa esta família:
+
+> **A Sefin Nacional calcula o IBS/CBS na autorização.** O emissor não precisa
+> acertar valor — precisa acertar **classificação**.
+
+Por isso os achados da NFS-e são de presença e coerência, não de cálculo.
+`src/auditor/regras-nfse.ts`.
+
+| ID | Rejeição | O que pega |
+|---|---|---|
+| `NFSE-CINDOP-AUSENTE` | E0855 | `cIndOp` não informado |
+| `NFSE-CINDOP-FORMATO` | E1235 | `cIndOp` fora dos 6 dígitos do Anexo VII |
+| `NFSE-NBS-AUSENTE` | E0322 | grupo IBS/CBS presente sem NBS |
+| `NFSE-IND-NAO-DETALHA` | E0901 | `ind_gIBSCBS = 0` num CST que exige detalhamento |
+| `NFSE-IND-DETALHA-INDEVIDO` | E0901 | `ind_gIBSCBS = 1` em CST 400/410/800/811/820 |
+| `NFSE-DETALHE-SEM-GRUPO` | E0958 | declarou detalhamento sem enviar `gIBSCBS` |
+| `NFSE-CST-CCLASSTRIB` | 1024 | prefixo do cClassTrib diferente do CST |
+| `NFSE-REGIME-SN` | E1235 | `regApIBSCBSSN` fora de 1/2/3 |
+
+### O mais caro: `ind_gIBSCBS` incoerente
+
+Um emissor adaptado costuma deixar `ind_gIBSCBS` **fixo** (normalmente em 0).
+Num CST 000, isso manda a Sefin não destacar nada: **o serviço é autorizado sem
+IBS/CBS**. É o defeito de maior impacto financeiro da família e não gera
+rejeição — só some com o tributo. A amostra `dpsDefeitosNt009` reproduz isso
+junto com NBS ausente, cClassTrib com prefixo errado, `cIndOp` truncado e
+`regApIBSCBSSN` inválido.
+
+### Catálogo
+
+Três padrões novos (`padroes.ts`, agora **13**):
+
+| Padrão | Responsável | Alcance |
+|---|---|---|
+| `PD-NFSE-DETALHAMENTO` | emissor de XML | todos os clientes |
+| `PD-NFSE-CLASSIFICACAO` | cadastro de produto | todos os clientes |
+| `PD-NFSE-REGIME-SIMPLES` | cadastro de produto | lote |
+
+### Limite conhecido
+
+Não validamos o domínio completo do `cIndOp` (Anexo VII tem centenas de
+códigos) nem o vínculo NBS × cTribNac. Conferimos formato e presença — o
+bastante para separar "ERP desatualizado" de "nota errada".
+

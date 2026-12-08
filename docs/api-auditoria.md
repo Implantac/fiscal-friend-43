@@ -1,4 +1,4 @@
-# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.1.0)
+# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.2.0)
 
 API para o ERP da softwarehouse enviar um XML fiscal e receber o **laudo de auditoria** já estruturado (achados, impacto em R$, correção e ticket pronto).
 
@@ -87,7 +87,7 @@ Janela deslizante de **60 requisições por minuto por token** (ajustável em `A
 {
   "ok": true,
   "servico": "fiscal-friend-43/auditoria",
-  "versaoServico": "1.1.0",
+  "versaoServico": "1.2.0",
   "versaoContrato": "1.0",
   "versaoTabelas": "NT 2025.002-RTC v1.60 (04/12/2026) · IT 2025.002 v1.71 (30/10/2026)",
   "autenticacao": "obrigatoria",
@@ -114,11 +114,27 @@ curl -X POST https://fiscal-friend-43.vercel.app/api/v1/auditoria/lote \
     { "id": "nota-1", "status": 200, "relatorio": { … }, "erro": null },
     { "id": "quebrado", "status": 400, "relatorio": null,
       "erro": { "codigo": "XML_INVALIDO", "mensagem": "…" } }
+  ],
+  "emitentes": [
+    {
+      "cnpj": "11222333000181", "nome": "Empresa Exemplo Ltda",
+      "documentos": 4, "comErro": 1, "comRisco": 3,
+      "divergenciaCentavos": 292,
+      "padroes": [
+        { "id": "PD-BASE-ICMS", "nome": "ICMS dentro da base do IBS/CBS", "ocorrencias": 2 }
+      ]
+    }
   ]
 }
 ```
 
 Documento inválido **não derruba o lote**: volta com `status` e `erro` próprios, para o ERP reprocessar só o que falhou. `divergenciaTotal` é a soma que o gestor olha.
+
+`emitentes` é o ranking de reincidência: agrupa por CNPJ do emitente, conta
+quantos documentos têm erro/risco e **quantas vezes cada padrão de defeito
+apareceu**. É o que transforma 50 laudos em uma decisão de prioridade — "o
+cadastro de produto deste cliente está quebrado em 12 notas" em vez de "12
+notas com problema".
 
 ### Rastreio
 
