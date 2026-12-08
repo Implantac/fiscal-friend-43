@@ -27,7 +27,12 @@ const collection = {
   variable: [
     { key: "baseUrl", value: "http://localhost:8080" },
     { key: "marca", value: "Implantac" },
+    { key: "token", value: "" },
   ],
+  auth: {
+    type: "bearer",
+    bearer: [{ key: "token", value: "{{token}}", type: "string" }],
+  },
   item: [
     {
       name: "1. NF-e com ICMS dentro da base (o caso do produto)",
@@ -101,6 +106,18 @@ const collection = {
       },
     },
     {
+      name: "0. Saúde do serviço (sem token)",
+      request: {
+        method: "GET",
+        header: [],
+        url: "{{baseUrl}}/api/v1/auditoria/saude",
+        auth: { type: "noauth" },
+        description:
+          "Estado do serviço: versão das tabelas (NT vigente), se a autenticação está ligada e o limite por minuto. " +
+          "Fora do rate limit e sem token — é o que o monitoramento consulta.",
+      },
+    },
+    {
       name: "6. XML malformado (tratamento de erro)",
       request: {
         method: "POST",
@@ -108,6 +125,46 @@ const collection = {
         url: "{{baseUrl}}/api/v1/auditoria",
         body: { mode: "raw", raw: "<NFe><infNFe>sem fechamento</NFe>" },
         description: "HTTP 400 com `erro.codigo = XML_INVALIDO` e a linha do problema.",
+      },
+    },
+    {
+      name: "7. Lote — reprocessar o dia inteiro",
+      request: {
+        method: "POST",
+        header: [{ key: "Content-Type", value: "application/json" }],
+        url: "{{baseUrl}}/api/v1/auditoria/lote",
+        body: {
+          mode: "raw",
+          raw: JSON.stringify(
+            {
+              documentos: [
+                { id: "nota-nfe", xml: nfeBaseErrada },
+                { id: "nota-cte", xml: AMOSTRAS_TRANSPORTE.cteBaseErrada.xml },
+                { id: "nota-invalida", xml: "<NFe><x></NFe>" },
+              ],
+            },
+            null,
+            2,
+          ),
+        },
+        description:
+          "Até 50 documentos por chamada. Um inválido não derruba o lote: volta com status e erro próprios. " +
+          "`divergenciaTotal` soma o impacto para o gestor priorizar.",
+      },
+    },
+    {
+      name: "8. Token sem escopo de laudo (403)",
+      request: {
+        method: "POST",
+        header: [{ key: "Content-Type", value: "application/json" }],
+        url: "{{baseUrl}}/api/v1/auditoria",
+        body: {
+          mode: "raw",
+          raw: JSON.stringify({ xml: AMOSTRAS_TRANSPORTE.cteBaseErrada.xml, laudo: true, formatoLaudo: "pdf" }, null, 2),
+        },
+        description:
+          "Use um token com escopo apenas `auditar` para ver o 403 ESCOPO_INSUFICIENTE. " +
+          "O PDF só é gerado com escopo `laudo`.",
       },
     },
   ],

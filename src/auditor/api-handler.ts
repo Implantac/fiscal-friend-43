@@ -4,22 +4,46 @@
  * Contrato pensado para o ERP da softwarehouse:
  *
  *   POST /api/v1/auditoria
+ *   Authorization: Bearer <token>          (obrigatório quando API_TOKENS existe)
  *   Content-Type: application/xml | text/xml | application/json
  *   { "xml": "<nfeProc>…", "laudo": true, "marca": "Softwarehouse XYZ" }
  *
  *   → 200 RelatorioApi (ver src/auditor/api.ts)
  *   → 400 XML malformado / corpo inválido (com `erro.linha` quando aplicável)
+ *   → 401 sem token ou token inválido (quando autenticação está ligada)
  *   → 405 método não permitido
+ *   → 413 corpo acima de 5 MB
+ *   → 429 excesso de requisições (cabeçalho Retry-After)
  *
- * Regra deliberada: esta versão é SINCRONA e sem autenticação (piloto interno).
- * Antes de expor fora da rede da softwarehouse, ligar token (ver docs/api-auditoria.md).
+ * Endpoints:
+ *   POST /api/v1/auditoria          audita UM documento
+ *   POST /api/v1/auditoria/lote     audita vários (até 50) em uma chamada
+ *   GET  /api/v1/auditoria/saude    estado do serviço e da configuração
+ *
+ * O handler é puro em relação ao framework (Recebe Request, devolve Response),
+ * para poder ser testado sem servidor.
  */
 
 import { z } from "zod";
 import { analisarXml } from "./analisar";
 import { relatorioParaApi, VERSAO_CONTRATO, type RelatorioApi } from "./api";
 import { gerarLaudoPdfBase64, laudoEmTexto } from "./laudo-pdf";
-import type { ElementoXml } from "./parser";
+import {
+  autenticar,
+  criarLimitador,
+  lerConfiguracaoLimite,
+  lerTokens,
+  temEscopo,
+  type IdentidadeApi,
+  type OpcoesLimitador,
+} from "@/lib/api-auth";
+import { VERSAO_TABELAS } from "./tabelas";
+
+export const LIMITE_CORPO_BYTES = 5_000_000;
+export const MAXIMO_DOCUMENTOS_LOTE = 50;
+
+/** Versão do serviço, exposta no health check. */
+export const VERSAO_SERVICO = "1.1.0";
 
 export interface RequisicaoAuditoria {
   xml: string;
@@ -47,11 +71,27 @@ const corpoSchema = z.object({
   formatoLaudo: z.enum(["texto", "pdf"]).optional(),
 });
 
-function json(status: number, corpo: unknown): RespostaAuditoria {
+const loteSchema = z.object({
+  documentos: z
+    .array(
+      z.object({
+        id: z.string().max(120).optional(),
+        xml: z.string().min(1, "Cada documento precisa do campo `xml`."),
+        laudo: z.boolean().optional(),
+        marca: z.string().max(120).optional(),
+      }),
+    )
+    .min(1, "Envie ao menos um documento.")
+    .max(MAXIMO_DOCUMENTOS_LOTE, `Máximo de ${MAXIMO_DOCUMENTOS_LOTE} documentos por lote.`),
+  incluirItens: z.boolean().optional(),
+});
+
+function json(status: number, corpo: unknown, headers: Record<string, string> = {}): RespostaAuditoria {
   return {
     status,
     contentType: "application/json; charset=utf-8",
     corpo: JSON.stringify(corpo, null, 2),
+    headers,
   };
 }
 
@@ -60,12 +100,13 @@ function erroJson(
   codigo: string,
   mensagem: string,
   extra: Record<string, unknown> = {},
+  headers: Record<string, string> = {},
 ) {
-  return json(status, {
-    erro: { codigo, mensagem, ...extra },
-    versaoContrato: VERSAO_CONTRATO,
-    geradoEm: new Date().toISOString(),
-  });
+  return json(
+    status,
+    { erro: { codigo, mensagem, ...extra }, versaoContrato: VERSAO_CONTRATO, geradoEm: new Date().toISOString() },
+    headers,
+  );
 }
 
 /** Aceita JSON (`{xml}`) ou XML cru no corpo. */
@@ -80,7 +121,6 @@ export function extrairXmlDoCorpo(corpo: string, contentType: string): { xml?: s
     }
     const resultado = corpoSchema.safeParse(dados);
     if (!resultado.success) {
-      // `required` (campo ausente) vira mensagem explícita; mínimo vazio ganha a do schema.
       const mensagens = resultado.error.issues.map((i) => {
         const ausente = i.code === "invalid_type" && i.path[0] === "xml";
         const vazio = i.code === "too_small";
@@ -162,53 +202,310 @@ export async function auditarRequisicao(req: RequisicaoAuditoria): Promise<Respo
   return json(200, payload satisfies RelatorioApi);
 }
 
+/* ----------------------------------------------------------------- lote */
+
+export interface ItemLote {
+  id: string | null;
+  status: number;
+  relatorio: RelatorioApi | null;
+  erro: { codigo: string; mensagem: string } | null;
+}
+
+export interface RespostaLote {
+  versaoContrato: string;
+  versaoTabelas: string;
+  geradoEm: string;
+  total: number;
+  sucesso: number;
+  falha: number;
+  /** Soma das divergências dos documentos auditados com sucesso. */
+  divergenciaTotal: { centavos: number; texto: string };
+  resultados: ItemLote[];
+}
+
+/**
+ * Audita um lote. Um documento inválido não derruba o lote: ele vem com
+ * `status: 400` e o erro, para o ERP reprocessar só os problemáticos.
+ */
+export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
+  let dados: unknown;
+  try {
+    dados = JSON.parse(corpo);
+  } catch {
+    return erroJson(400, "CORPO_INVALIDO", "Envie JSON {\"documentos\": [{\"id\": \"…\", \"xml\": \"…\"}]}.");
+  }
+  const parseado = loteSchema.safeParse(dados);
+  if (!parseado.success) {
+    return erroJson(
+      400,
+      "CORPO_INVALIDO",
+      parseado.error.issues.map((i) => i.message).join(" "),
+    );
+  }
+
+  const resultados: ItemLote[] = [];
+  let divergenciaTotal = 0;
+
+  for (const doc of parseado.data.documentos) {
+    const resposta = await auditarRequisicao({
+      xml: doc.xml,
+      ...(doc.laudo !== undefined ? { laudo: doc.laudo } : {}),
+      ...(doc.marca !== undefined ? { marca: doc.marca } : {}),
+      ...(parseado.data.incluirItens !== undefined ? { incluirItens: parseado.data.incluirItens } : {}),
+    });
+    if (resposta.status === 200 && resposta.contentType.includes("json")) {
+      const relatorio = JSON.parse(resposta.corpo) as RelatorioApi;
+      divergenciaTotal += relatorio.resumo.divergenciaTributaria.centavos;
+      resultados.push({ id: doc.id ?? null, status: 200, relatorio, erro: null });
+    } else {
+      const corpoErro = safeJson(resposta.corpo);
+      const erro = (corpoErro?.["erro"] as { codigo?: string; mensagem?: string } | undefined) ?? undefined;
+      resultados.push({
+        id: doc.id ?? null,
+        status: resposta.status,
+        relatorio: null,
+        erro: {
+          codigo: erro?.codigo ?? "XML_INVALIDO",
+          mensagem: erro?.mensagem ?? "Documento não pôde ser auditado.",
+        },
+      });
+    }
+  }
+
+  const falha = resultados.filter((r) => r.status !== 200).length;
+  const lote: RespostaLote = {
+    versaoContrato: VERSAO_CONTRATO,
+    versaoTabelas: `${VERSAO_TABELAS.leiaute} · ${VERSAO_TABELAS.informeTecnico}`,
+    geradoEm: new Date().toISOString(),
+    total: resultados.length,
+    sucesso: resultados.length - falha,
+    falha,
+    divergenciaTotal: {
+      centavos: divergenciaTotal,
+      texto: `R$ ${formatarCentavos(divergenciaTotal)}`,
+    },
+    resultados,
+  };
+  return json(200, lote);
+}
+
+function safeJson(texto: string): Record<string, unknown> | null {
+  try {
+    return JSON.parse(texto) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+}
+
+function formatarCentavos(centavos: number): string {
+  const negativo = centavos < 0;
+  const abs = Math.abs(centavos);
+  const reais = Math.floor(abs / 100).toLocaleString("pt-BR");
+  const resto = String(abs % 100).padStart(2, "0");
+  return `${negativo ? "-" : ""}${reais},${resto}`;
+}
+
+/* ---------------------------------------------------------------- saúde */
+
+export interface SaudeServico {
+  ok: boolean;
+  servico: string;
+  versaoServico: string;
+  versaoContrato: string;
+  versaoTabelas: string;
+  autenticacao: "obrigatoria" | "aberta";
+  limitePorMinuto: number;
+  geradoEm: string;
+}
+
+export function montarSaude(tokensConfigurados: boolean, limite: number): SaudeServico {
+  return {
+    ok: true,
+    servico: "fiscal-friend-43/auditoria",
+    versaoServico: VERSAO_SERVICO,
+    versaoContrato: VERSAO_CONTRATO,
+    versaoTabelas: `${VERSAO_TABELAS.leiaute} · ${VERSAO_TABELAS.informeTecnico}`,
+    autenticacao: tokensConfigurados ? "obrigatoria" : "aberta",
+    limitePorMinuto: limite,
+    geradoEm: new Date().toISOString(),
+  };
+}
+
+/* ---------------------------------------------------------- orquestração */
+
+export interface OpcoesHandler {
+  /** Injetável nos testes; em produção lê `process.env` do runtime. */
+  env?: Record<string, string | undefined>;
+  limitador?: ReturnType<typeof criarLimitador>;
+  /** Injetável para teste do request-id. */
+  gerarId?: () => string;
+}
+
+/**
+ * O limitador padrão é guardado por configuração (máximo + janela). Um único
+ * global impediria mudar `API_RATE_LIMIT` sem reciclar o processo — e já
+ * mascarou a configuração durante o desenvolvimento.
+ */
+const limitadoresPorConfiguracao = new Map<string, ReturnType<typeof criarLimitador>>();
+
+function limitadorDe(opcoes: OpcoesHandler, limite: OpcoesLimitador) {
+  if (opcoes.limitador) return opcoes.limitador;
+  const chave = `${limite.maximo}:${limite.janelaMs}`;
+  const existente = limitadoresPorConfiguracao.get(chave);
+  if (existente) return existente;
+  const novo = criarLimitador(limite);
+  limitadoresPorConfiguracao.set(chave, novo);
+  return novo;
+}
+
+function novoRequestId(opcoes: OpcoesHandler): string {
+  if (opcoes.gerarId) return opcoes.gerarId();
+  const aleatorio = globalThis.crypto?.randomUUID?.();
+  return aleatorio ?? `req-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function comHeadersComuns(
+  resposta: RespostaAuditoria,
+  extras: Record<string, string>,
+): Response {
+  return new Response(resposta.corpo, {
+    status: resposta.status,
+    headers: {
+      "content-type": resposta.contentType,
+      "cache-control": "no-store",
+      ...resposta.headers,
+      ...extras,
+    },
+  });
+}
+
 /** Entrada do route handler do TanStack Start (Web Request/Response). */
-export async function atenderApiAuditoria(request: Request): Promise<Response> {
+export async function atenderApiAuditoria(
+  request: Request,
+  opcoes: OpcoesHandler = {},
+): Promise<Response> {
+  const requestId = novoRequestId(opcoes);
+  const base = { "x-request-id": requestId };
+
   if (request.method === "OPTIONS") {
     return new Response(null, {
       status: 204,
-      headers: { allow: "POST, OPTIONS" },
+      headers: {
+        allow: "POST, OPTIONS",
+        "access-control-allow-origin": "*",
+        "access-control-allow-headers": "authorization, content-type",
+        "access-control-allow-methods": "POST, OPTIONS",
+        ...base,
+      },
     });
   }
+
+  const url = new URL(request.url);
+  const rota = url.pathname;
+  const ehSaude = rota.endsWith("/saude");
+  const ehLote = rota.endsWith("/lote");
+
+  const env = opcoes.env ?? process.env;
+  const { tokens, avisos } = lerTokens(env["API_TOKENS"]);
+  if (avisos.length > 0) {
+    for (const aviso of avisos) console.warn(`[api][${requestId}] ${aviso}`);
+  }
+  const limite = lerConfiguracaoLimite(env);
+
+  // Saúde não exige token nem entra no limite: monitoramento não pode ser
+  // bloqueado e não pode consumir a cota de quem trabalha.
+  if (ehSaude && request.method === "GET") {
+    return comHeadersComuns(
+      json(200, montarSaude(tokens.length > 0, limite.maximo)),
+      base,
+    );
+  }
+
+  const autenticacao = await autenticar(request.headers.get("authorization"), tokens);
+  if (!autenticacao.ok) {
+    const mensagem =
+      autenticacao.motivo === "sem-token"
+        ? "Envie o token no cabeçalho Authorization: Bearer <token>."
+        : "Token inválido ou revogado.";
+    const resposta = erroJson(401, "NAO_AUTORIZADO", mensagem, {}, { ...base, "www-authenticate": 'Bearer realm="auditoria"' });
+    return comHeadersComuns(resposta, { ...base, "www-authenticate": 'Bearer realm="auditoria"' });
+  }
+  const identidade: IdentidadeApi = autenticacao.identidade;
+
   if (request.method !== "POST") {
-    const resposta = erroJson(405, "METODO_NAO_PERMITIDO", "Use POST com o XML no corpo.", {
-      allow: ["POST", "OPTIONS"],
+    const resposta = erroJson(
+      405,
+      "METODO_NAO_PERMITIDO",
+      "Use POST com o XML no corpo.",
+      { allow: ["POST", "OPTIONS"] },
+      base,
+    );
+    return comHeadersComuns(resposta, { ...base, allow: "POST, OPTIONS" });
+  }
+
+  if (!temEscopo(identidade, "auditar")) {
+    const resposta = erroJson(403, "ESCOPO_INSUFICIENTE", "Este token não tem o escopo `auditar`.", {}, base);
+    return comHeadersComuns(resposta, base);
+  }
+
+  // Limite por token (ou por IP quando aberto) — um cliente não derruba o outro.
+  const chave = identidade.autenticado
+    ? `token:${identidade.nome}`
+    : `ip:${request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido"}`;
+  const consumo = limitadorDe(opcoes, limite).consumir(chave);
+  const headersLimite = {
+    "x-ratelimit-limit": String(consumo.limite),
+    "x-ratelimit-remaining": String(consumo.restantes),
+    "x-identidade": identidade.nome,
+  };
+  if (!consumo.permitido) {
+    const resposta = erroJson(
+      429,
+      "LIMITE_EXCEDIDO",
+      `Limite de ${consumo.limite} requisições por minuto excedido. Tente em ${consumo.esperarSegundos}s.`,
+      { esperarSegundos: consumo.esperarSegundos },
+      { ...base, "retry-after": String(consumo.esperarSegundos), ...headersLimite },
+    );
+    return comHeadersComuns(resposta, {
+      ...base,
+      "retry-after": String(consumo.esperarSegundos),
+      ...headersLimite,
     });
-    return new Response(resposta.corpo, {
-      status: resposta.status,
-      headers: { "content-type": resposta.contentType, allow: "POST, OPTIONS" },
-    });
+  }
+
+  const tamanhoDeclarado = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(tamanhoDeclarado) && tamanhoDeclarado > LIMITE_CORPO_BYTES) {
+    const resposta = erroJson(413, "CORPO_MUITO_GRANDE", "Limite de 5 MB por requisição.", {}, base);
+    return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
   const corpo = await request.text();
-  const contentType = request.headers.get("content-type") ?? "application/xml";
-  if (corpo.length > 5_000_000) {
-    const resposta = erroJson(413, "CORPO_MUITO_GRANDE", "Limite de 5 MB por requisição.");
-    return new Response(resposta.corpo, {
-      status: resposta.status,
-      headers: { "content-type": resposta.contentType },
-    });
+  if (corpo.length > LIMITE_CORPO_BYTES) {
+    const resposta = erroJson(413, "CORPO_MUITO_GRANDE", "Limite de 5 MB por requisição.", {}, base);
+    return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
+  if (ehLote) {
+    const resultado = await auditarLote(corpo);
+    return comHeadersComuns(resultado, { ...base, ...headersLimite });
+  }
+
+  const contentType = request.headers.get("content-type") ?? "application/xml";
   const { xml, erro } = extrairXmlDoCorpo(corpo, contentType);
   if (erro || !xml) {
-    const resposta = erroJson(400, "CORPO_INVALIDO", erro ?? "XML ausente.");
-    return new Response(resposta.corpo, {
-      status: resposta.status,
-      headers: { "content-type": resposta.contentType },
-    });
+    const resposta = erroJson(400, "CORPO_INVALIDO", erro ?? "XML ausente.", {}, base);
+    return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
-  const opcoes = extrairOpcoes(corpo, contentType);
-  const resultado = await auditarRequisicao({ xml, ...opcoes });
-  return new Response(resultado.corpo as BodyInit, {
-    status: resultado.status,
-    headers: {
-      "content-type": resultado.contentType,
-      "cache-control": "no-store",
-      ...resultado.headers,
-    },
-  });
+  const opcoesAuditoria = extrairOpcoes(corpo, contentType);
+  // PDF é recurso pago de escopo: barrado aqui, antes de gerar o arquivo.
+  if (opcoesAuditoria.laudo && opcoesAuditoria.formatoLaudo === "pdf" && !temEscopo(identidade, "laudo")) {
+    const resposta = erroJson(403, "ESCOPO_INSUFICIENTE", "Este token não tem o escopo `laudo`.", {}, base);
+    return comHeadersComuns(resposta, { ...base, ...headersLimite });
+  }
+
+  const resultado = await auditarRequisicao({ xml, ...opcoesAuditoria });
+  return comHeadersComuns(resultado, { ...base, ...headersLimite });
 }
 
 /** CT-e e NFS-e não transportam modelo na extração; a raiz do XML resolve. */

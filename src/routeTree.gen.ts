@@ -40,6 +40,8 @@ import { Route as RegressaoRouteImport } from './routes/regressao'
 import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as XmlLabRouteImport } from './routes/xml-lab'
 import { Route as ApiV1AuditoriaRouteImport } from './routes/api.v1.auditoria'
+import { Route as ApiV1AuditoriaLoteRouteImport } from './routes/api.v1.auditoria.lote'
+import { Route as ApiV1AuditoriaSaudeRouteImport } from './routes/api.v1.auditoria.saude'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -196,6 +198,16 @@ const ApiV1AuditoriaRoute = ApiV1AuditoriaRouteImport.update({
   path: '/api/v1/auditoria',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AuditoriaLoteRoute = ApiV1AuditoriaLoteRouteImport.update({
+  id: '/lote',
+  path: '/lote',
+  getParentRoute: () => ApiV1AuditoriaRoute,
+} as any)
+const ApiV1AuditoriaSaudeRoute = ApiV1AuditoriaSaudeRouteImport.update({
+  id: '/saude',
+  path: '/saude',
+  getParentRoute: () => ApiV1AuditoriaRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -228,7 +240,9 @@ export interface FileRoutesByFullPath {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
-  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRouteWithChildren
+  '/api/v1/auditoria/lote': typeof ApiV1AuditoriaLoteRoute
+  '/api/v1/auditoria/saude': typeof ApiV1AuditoriaSaudeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -261,7 +275,9 @@ export interface FileRoutesByTo {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
-  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRouteWithChildren
+  '/api/v1/auditoria/lote': typeof ApiV1AuditoriaLoteRoute
+  '/api/v1/auditoria/saude': typeof ApiV1AuditoriaSaudeRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -295,7 +311,9 @@ export interface FileRoutesById {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
-  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRouteWithChildren
+  '/api/v1/auditoria/lote': typeof ApiV1AuditoriaLoteRoute
+  '/api/v1/auditoria/saude': typeof ApiV1AuditoriaSaudeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -331,6 +349,8 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/xml-lab'
     | '/api/v1/auditoria'
+    | '/api/v1/auditoria/lote'
+    | '/api/v1/auditoria/saude'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -364,6 +384,8 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/xml-lab'
     | '/api/v1/auditoria'
+    | '/api/v1/auditoria/lote'
+    | '/api/v1/auditoria/saude'
   id:
     | '__root__'
     | '/'
@@ -397,6 +419,8 @@ export interface FileRouteTypes {
     | '/suporte'
     | '/xml-lab'
     | '/api/v1/auditoria'
+    | '/api/v1/auditoria/lote'
+    | '/api/v1/auditoria/saude'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -430,7 +454,7 @@ export interface RootRouteChildren {
   RegressaoRoute: typeof RegressaoRoute
   SuporteRoute: typeof SuporteRoute
   XmlLabRoute: typeof XmlLabRoute
-  ApiV1AuditoriaRoute: typeof ApiV1AuditoriaRoute
+  ApiV1AuditoriaRoute: typeof ApiV1AuditoriaRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -652,8 +676,36 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1AuditoriaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/auditoria/lote': {
+      id: '/api/v1/auditoria/lote'
+      path: '/lote'
+      fullPath: '/api/v1/auditoria/lote'
+      preLoaderRoute: typeof ApiV1AuditoriaLoteRouteImport
+      parentRoute: typeof ApiV1AuditoriaRoute
+    }
+    '/api/v1/auditoria/saude': {
+      id: '/api/v1/auditoria/saude'
+      path: '/saude'
+      fullPath: '/api/v1/auditoria/saude'
+      preLoaderRoute: typeof ApiV1AuditoriaSaudeRouteImport
+      parentRoute: typeof ApiV1AuditoriaRoute
+    }
   }
 }
+
+interface ApiV1AuditoriaRouteChildren {
+  ApiV1AuditoriaLoteRoute: typeof ApiV1AuditoriaLoteRoute
+  ApiV1AuditoriaSaudeRoute: typeof ApiV1AuditoriaSaudeRoute
+}
+
+const ApiV1AuditoriaRouteChildren: ApiV1AuditoriaRouteChildren = {
+  ApiV1AuditoriaLoteRoute: ApiV1AuditoriaLoteRoute,
+  ApiV1AuditoriaSaudeRoute: ApiV1AuditoriaSaudeRoute,
+}
+
+const ApiV1AuditoriaRouteWithChildren = ApiV1AuditoriaRoute._addFileChildren(
+  ApiV1AuditoriaRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
@@ -686,7 +738,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegressaoRoute: RegressaoRoute,
   SuporteRoute: SuporteRoute,
   XmlLabRoute: XmlLabRoute,
-  ApiV1AuditoriaRoute: ApiV1AuditoriaRoute,
+  ApiV1AuditoriaRoute: ApiV1AuditoriaRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

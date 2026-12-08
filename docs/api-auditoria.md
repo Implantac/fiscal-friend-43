@@ -1,4 +1,4 @@
-# API de Auditoria IBS/CBS — contrato v1.0
+# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.1.0)
 
 API para o ERP da softwarehouse enviar um XML fiscal e receber o **laudo de auditoria** já estruturado (achados, impacto em R$, correção e ticket pronto).
 
@@ -31,6 +31,98 @@ Opções (só no modo JSON):
 | `incluirItens` | boolean | `false` omite o detalhamento item a item (payload menor) |
 
 Limite de corpo: **5 MB**. Análise **síncrona** (uma nota típica responde em milissegundos).
+
+## 1.1 Autenticação (obrigatória quando configurada)
+
+A API aceita tokens por cliente. O token **nunca é guardado em texto** na configuração: a Vercel recebe apenas o SHA-256.
+
+```
+Authorization: Bearer ff43_...
+```
+
+| Cenário | Resposta |
+|---|---|
+| Sem cabeçalho, com `API_TOKENS` configurada | `401` + `WWW-Authenticate: Bearer` |
+| Token desconhecido ou revogado | `401` |
+| Token sem o escopo necessário | `403 ESCOPO_INSUFICIENTE` |
+| Sem `API_TOKENS` configurada | API **aberta** (modo piloto) — `/saude` informa `"autenticacao": "aberta"` |
+
+**Escopos**
+
+| Escopo | Permite |
+|---|---|
+| `auditar` | auditar XML (individual e lote) |
+| `laudo` | gerar o PDF do laudo (`formatoLaudo: "pdf"`) |
+
+Gerar um token:
+
+```bash
+npx vite-node scripts/gerar-token-api.ts -- --nome suporte --escopos auditar,laudo
+```
+
+O script imprime o token uma vez e a linha pronta para a variável `API_TOKENS`:
+
+```
+API_TOKENS="suporte:<sha256>:auditar,laudo;erp:<sha256>:auditar"
+```
+
+Revogar = apagar a entrada. Não há estado no servidor.
+
+### Limite de requisições
+
+Janela deslizante de **60 requisições por minuto por token** (ajustável em `API_RATE_LIMIT`). Excedeu → `429` com `Retry-After` e `X-RateLimit-*`.
+
+> **Limite honesto:** em serverless cada instância tem seu próprio contador; o teto real é `limite × instâncias`. Serve para barrar laço infinito do ERP e abuso casual. Para cota global contratual, plugar Redis/Upstash no mesmo ponto do `criarLimitador`.
+
+## 1.2 Endpoints de operação
+
+| Endpoint | Uso |
+|---|---|
+| `POST /api/v1/auditoria` | audita um documento |
+| `POST /api/v1/auditoria/lote` | audita até **50** documentos por chamada |
+| `GET /api/v1/auditoria/saude` | estado do serviço — **sem token**, fora do rate limit |
+
+```jsonc
+// GET /api/v1/auditoria/saude
+{
+  "ok": true,
+  "servico": "fiscal-friend-43/auditoria",
+  "versaoServico": "1.1.0",
+  "versaoContrato": "1.0",
+  "versaoTabelas": "NT 2025.002-RTC v1.60 (04/12/2026) · IT 2025.002 v1.71 (30/10/2026)",
+  "autenticacao": "obrigatoria",
+  "limitePorMinuto": 60
+}
+```
+
+O suporte confere `versaoTabelas` antes de mandar um laudo ao cliente: garante que o laudo cita a NT vigente.
+
+### Lote — o caminho para reprocessar o dia inteiro
+
+```bash
+curl -X POST https://fiscal-friend-43.vercel.app/api/v1/auditoria/lote \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"documentos":[{"id":"nota-1","xml":"<nfeProc>…"},{"id":"nota-2","xml":"<CTe>…"}]}'
+```
+
+```jsonc
+{
+  "total": 4, "sucesso": 3, "falha": 1,
+  "divergenciaTotal": { "centavos": 329, "texto": "R$ 3,29" },
+  "resultados": [
+    { "id": "nota-1", "status": 200, "relatorio": { … }, "erro": null },
+    { "id": "quebrado", "status": 400, "relatorio": null,
+      "erro": { "codigo": "XML_INVALIDO", "mensagem": "…" } }
+  ]
+}
+```
+
+Documento inválido **não derruba o lote**: volta com `status` e `erro` próprios, para o ERP reprocessar só o que falhou. `divergenciaTotal` é a soma que o gestor olha.
+
+### Rastreio
+
+Toda resposta leva `X-Request-Id` e `X-Identidade` (nome do token). É o que liga o chamado do suporte ao log do servidor.
 
 ## 2. Resposta (200)
 
@@ -110,8 +202,11 @@ O catálogo de **padrões de defeito** casa achados com causas conhecidas — ec
 |---|---|---|
 | 400 | `CORPO_INVALIDO` | JSON inválido, `xml` ausente ou corpo que não é XML |
 | 400 | `XML_INVALIDO` | XML malformado — inclui `erro.linha` |
+| 401 | `NAO_AUTORIZADO` | sem token ou token inválido (quando a autenticação está ligada) |
+| 403 | `ESCOPO_INSUFICIENTE` | token sem o escopo `auditar` ou `laudo` |
 | 405 | `METODO_NAO_PERMITIDO` | qualquer método que não `POST` |
 | 413 | `CORPO_MUITO_GRANDE` | acima de 5 MB |
+| 429 | `LIMITE_EXCEDIDO` | acima do limite por minuto — respeite `Retry-After` |
 
 ```jsonc
 { "erro": { "codigo": "XML_INVALIDO", "mensagem": "…", "linha": 12 }, "versaoContrato": "1.0" }
@@ -144,8 +239,9 @@ curl -X POST http://localhost:8080/api/v1/auditoria \
 3. Se `diagnosticos[]` não estiver vazio, o suporte já recebe a **causa provável e a correção** — sem escalar para o fiscal.
 4. Para fechar o chamado, gera o **laudo PDF** (`formatoLaudo: "pdf"`) e anexa.
 
-### Limites atuais (piloto)
+### Limites atuais
 
-- **Sem autenticação.** Antes de expor fora da rede, coloque token (`Authorization: Bearer`) ou mTLS no proxy. O handler já rejeita métodos indevidos e limita o corpo, mas não identifica o cliente.
-- **Síncrono.** Lotes grandes (milhares de XMLs) devem ser orquestrados pelo ERP, respeitando a concorrência do servidor.
+- **Autenticação por token** pronta (hash SHA-256, escopos, revogação por remoção). Ligar em produção = definir `API_TOKENS` na Vercel. Enquanto a variável não existir, a API responde aberta e o `/saude` avisa.
+- **Rate limit por instância** (ver aviso acima). Cota global exige Redis.
+- **Síncrono.** Lotes de até 50 por chamada; milhares de XMLs devem ser orquestrados pelo ERP respeitando o limite.
 - **Escopo:** NF-e 55/65, CT-e 57/67 e NFS-e (DPS). Não valida XSD, não decide enquadramento (benefícios, ZFM, Simples) e não substitui a calculadora oficial da RFB — o relatório diz isso explicitamente.

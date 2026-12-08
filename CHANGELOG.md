@@ -3,6 +3,42 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [Não publicado] — 2026-12-08 (API: autenticação, lote e operação)
+
+A API deixou de ser um piloto aberto e passou a ter o mínimo para a
+softwarehouse integrar sem risco: identificação de cliente, cota, lote e
+monitoramento.
+
+ADICIONADO
+
+  - src/lib/api-auth.ts + 23 testes
+      token por cliente com hash SHA-256 (a configuração nunca guarda o
+      token em texto), escopos `auditar` e `laudo`, comparação em tempo
+      constante, revogação por remoção de entrada
+      limitador de janela deslizante, cota por token (não por IP)
+  - POST /api/v1/auditoria/lote — até 50 documentos por chamada; documento
+    inválido não derruba o lote e `divergenciaTotal` soma o impacto
+  - GET /api/v1/auditoria/saude — versão das tabelas, estado da
+    autenticação e cota; sem token e fora do rate limit
+  - scripts/gerar-token-api.ts — gera token e a linha pronta de API_TOKENS
+  - X-Request-Id e X-Identidade em toda resposta (rastreio do chamado ao log)
+  - 401 com WWW-Authenticate, 403 por escopo, 429 com Retry-After
+
+CORRIGIDO
+
+  - limitador global era criado uma vez: mudar API_RATE_LIMIT não tinha
+    efeito e o cabeçalho anunciava 60 mesmo com 5 configurado. Agora o
+    limitador é guardado por configuração (máximo + janela)
+  - leitura de ambiente passou a usar process.env direto: o objeto global
+    do Vite dev é outro e engolia API_TOKENS/API_RATE_LIMIT e ainda
+    mascarava o problema no /saude
+
+DOCUMENTAÇÃO
+
+  - docs/api-auditoria.md: autenticação, escopos, lote, saúde, 429 e o
+    limite honesto do rate limit em serverless (por instância)
+  - coleção Postman com 9 requisições, auth bearer herdada e os XMLs reais
+
 ## [Não publicado] — 2026-12-08 (Auditor: catálogo, laudo e expansão CT-e/NFS-e)
 
 Continuação do auditor, na ordem pedida: operação, entrega e alcance.
