@@ -90,7 +90,11 @@ const loteSchema = z.object({
   incluirItens: z.boolean().optional(),
 });
 
-function json(status: number, corpo: unknown, headers: Record<string, string> = {}): RespostaAuditoria {
+function json(
+  status: number,
+  corpo: unknown,
+  headers: Record<string, string> = {},
+): RespostaAuditoria {
   return {
     status,
     contentType: "application/json; charset=utf-8",
@@ -108,13 +112,20 @@ function erroJson(
 ) {
   return json(
     status,
-    { erro: { codigo, mensagem, ...extra }, versaoContrato: VERSAO_CONTRATO, geradoEm: new Date().toISOString() },
+    {
+      erro: { codigo, mensagem, ...extra },
+      versaoContrato: VERSAO_CONTRATO,
+      geradoEm: new Date().toISOString(),
+    },
     headers,
   );
 }
 
 /** Aceita JSON (`{xml}`) ou XML cru no corpo. */
-export function extrairXmlDoCorpo(corpo: string, contentType: string): { xml?: string; erro?: string } {
+export function extrairXmlDoCorpo(
+  corpo: string,
+  contentType: string,
+): { xml?: string; erro?: string } {
   const tipo = contentType.toLowerCase();
   if (tipo.includes("json")) {
     let dados: unknown;
@@ -136,7 +147,7 @@ export function extrairXmlDoCorpo(corpo: string, contentType: string): { xml?: s
   }
   const semEspaco = corpo.trim();
   if (!semEspaco.startsWith("<")) {
-    return { erro: "Envie o XML cru (Content-Type application/xml) ou JSON {\"xml\": \"...\"}." };
+    return { erro: 'Envie o XML cru (Content-Type application/xml) ou JSON {"xml": "..."}.' };
   }
   return { xml: corpo };
 }
@@ -267,27 +278,28 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
   try {
     dados = JSON.parse(corpo);
   } catch {
-    return erroJson(400, "CORPO_INVALIDO", "Envie JSON {\"documentos\": [{\"id\": \"…\", \"xml\": \"…\"}]}.");
+    return erroJson(400, "CORPO_INVALIDO", 'Envie JSON {"documentos": [{"id": "…", "xml": "…"}]}.');
   }
   const parseado = loteSchema.safeParse(dados);
   if (!parseado.success) {
-    return erroJson(
-      400,
-      "CORPO_INVALIDO",
-      parseado.error.issues.map((i) => i.message).join(" "),
-    );
+    return erroJson(400, "CORPO_INVALIDO", parseado.error.issues.map((i) => i.message).join(" "));
   }
 
   const resultados: ItemLote[] = [];
   let divergenciaTotal = 0;
-  const porEmitente = new Map<string, ResumoEmitente & { _padroes: Map<string, { nome: string; n: number }> }>();
+  const porEmitente = new Map<
+    string,
+    ResumoEmitente & { _padroes: Map<string, { nome: string; n: number }> }
+  >();
 
   for (const doc of parseado.data.documentos) {
     const resposta = await auditarRequisicao({
       xml: doc.xml,
       ...(doc.laudo !== undefined ? { laudo: doc.laudo } : {}),
       ...(doc.marca !== undefined ? { marca: doc.marca } : {}),
-      ...(parseado.data.incluirItens !== undefined ? { incluirItens: parseado.data.incluirItens } : {}),
+      ...(parseado.data.incluirItens !== undefined
+        ? { incluirItens: parseado.data.incluirItens }
+        : {}),
     });
     if (resposta.status === 200 && resposta.contentType.includes("json")) {
       const relatorio = JSON.parse(resposta.corpo) as RelatorioApi;
@@ -320,7 +332,8 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
       porEmitente.set(cnpj, atual);
     } else {
       const corpoErro = safeJson(resposta.corpo);
-      const erro = (corpoErro?.["erro"] as { codigo?: string; mensagem?: string } | undefined) ?? undefined;
+      const erro =
+        (corpoErro?.["erro"] as { codigo?: string; mensagem?: string } | undefined) ?? undefined;
       resultados.push({
         id: doc.id ?? null,
         status: resposta.status,
@@ -353,10 +366,7 @@ export async function auditarLote(corpo: string): Promise<RespostaAuditoria> {
           .map(([id, v]) => ({ id, nome: v.nome, ocorrencias: v.n }))
           .sort((a, b) => b.ocorrencias - a.ocorrencias),
       }))
-      .sort(
-        (a, b) =>
-          b.divergenciaCentavos - a.divergenciaCentavos || b.documentos - a.documentos,
-      ),
+      .sort((a, b) => b.divergenciaCentavos - a.divergenciaCentavos || b.documentos - a.documentos),
   };
   return json(200, lote);
 }
@@ -519,10 +529,7 @@ export async function atenderApiAuditoria(
   // Saúde não exige token nem entra no limite: monitoramento não pode ser
   // bloqueado e não pode consumir a cota de quem trabalha.
   if (ehSaude && request.method === "GET") {
-    return comHeadersComuns(
-      json(200, montarSaude(tokens.length > 0, limite.maximo)),
-      base,
-    );
+    return comHeadersComuns(json(200, montarSaude(tokens.length > 0, limite.maximo)), base);
   }
 
   const autenticacao = await autenticar(request.headers.get("authorization"), tokens);
@@ -531,7 +538,13 @@ export async function atenderApiAuditoria(
       autenticacao.motivo === "sem-token"
         ? "Envie o token no cabeçalho Authorization: Bearer <token>."
         : "Token inválido ou revogado.";
-    const resposta = erroJson(401, "NAO_AUTORIZADO", mensagem, {}, { ...base, "www-authenticate": 'Bearer realm="auditoria"' });
+    const resposta = erroJson(
+      401,
+      "NAO_AUTORIZADO",
+      mensagem,
+      {},
+      { ...base, "www-authenticate": 'Bearer realm="auditoria"' },
+    );
     return comHeadersComuns(resposta, { ...base, "www-authenticate": 'Bearer realm="auditoria"' });
   }
   const identidade: IdentidadeApi = autenticacao.identidade;
@@ -548,7 +561,13 @@ export async function atenderApiAuditoria(
   }
 
   if (!temEscopo(identidade, "auditar")) {
-    const resposta = erroJson(403, "ESCOPO_INSUFICIENTE", "Este token não tem o escopo `auditar`.", {}, base);
+    const resposta = erroJson(
+      403,
+      "ESCOPO_INSUFICIENTE",
+      "Este token não tem o escopo `auditar`.",
+      {},
+      base,
+    );
     return comHeadersComuns(resposta, base);
   }
 
@@ -579,13 +598,25 @@ export async function atenderApiAuditoria(
 
   const tamanhoDeclarado = Number(request.headers.get("content-length") ?? "0");
   if (Number.isFinite(tamanhoDeclarado) && tamanhoDeclarado > LIMITE_CORPO_BYTES) {
-    const resposta = erroJson(413, "CORPO_MUITO_GRANDE", "Limite de 5 MB por requisição.", {}, base);
+    const resposta = erroJson(
+      413,
+      "CORPO_MUITO_GRANDE",
+      "Limite de 5 MB por requisição.",
+      {},
+      base,
+    );
     return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
   const corpo = await request.text();
   if (corpo.length > LIMITE_CORPO_BYTES) {
-    const resposta = erroJson(413, "CORPO_MUITO_GRANDE", "Limite de 5 MB por requisição.", {}, base);
+    const resposta = erroJson(
+      413,
+      "CORPO_MUITO_GRANDE",
+      "Limite de 5 MB por requisição.",
+      {},
+      base,
+    );
     return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
@@ -603,8 +634,18 @@ export async function atenderApiAuditoria(
 
   const opcoesAuditoria = extrairOpcoes(corpo, contentType);
   // PDF é recurso pago de escopo: barrado aqui, antes de gerar o arquivo.
-  if (opcoesAuditoria.laudo && opcoesAuditoria.formatoLaudo === "pdf" && !temEscopo(identidade, "laudo")) {
-    const resposta = erroJson(403, "ESCOPO_INSUFICIENTE", "Este token não tem o escopo `laudo`.", {}, base);
+  if (
+    opcoesAuditoria.laudo &&
+    opcoesAuditoria.formatoLaudo === "pdf" &&
+    !temEscopo(identidade, "laudo")
+  ) {
+    const resposta = erroJson(
+      403,
+      "ESCOPO_INSUFICIENTE",
+      "Este token não tem o escopo `laudo`.",
+      {},
+      base,
+    );
     return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 

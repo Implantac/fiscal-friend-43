@@ -53,7 +53,8 @@ const collection = {
         header: [{ key: "Content-Type", value: "application/xml" }],
         url: "{{baseUrl}}/api/v1/auditoria",
         body: { mode: "raw", raw: nfeCorreta },
-        description: "Base composta pela lei, sem achados de cálculo — `resumo.aprovada` deve ser true.",
+        description:
+          "Base composta pela lei, sem achados de cálculo — `resumo.aprovada` deve ser true.",
       },
     },
     {
@@ -75,11 +76,7 @@ const collection = {
         url: "{{baseUrl}}/api/v1/auditoria",
         body: {
           mode: "raw",
-          raw: JSON.stringify(
-            { xml: AMOSTRAS_TRANSPORTE.dpsBase2027.xml, laudo: true },
-            null,
-            2,
-          ),
+          raw: JSON.stringify({ xml: AMOSTRAS_TRANSPORTE.dpsBase2027.xml, laudo: true }, null, 2),
         },
         description:
           "DPS com CST/cClassTrib em `IBSCBS/valores/trib` (NT 009). Em 2027 a base deduz apenas o ISS " +
@@ -102,7 +99,7 @@ const collection = {
         },
         description:
           "Resposta `application/pdf` (arquivo binário, `content-disposition: attachment`) — no Postman use " +
-          "\"Send and Download\". Os headers `x-auditoria-veredito`, `x-auditoria-erros` e " +
+          '"Send and Download". Os headers `x-auditoria-veredito`, `x-auditoria-erros` e ' +
           "`x-auditoria-riscos` resumem o caso para o chamado. Para receber o PDF em base64 dentro do JSON, " +
           "acrescente `?formato=json` à URL: o arquivo vem em `laudoPdf.conteudo`.",
       },
@@ -181,7 +178,11 @@ const collection = {
         url: "{{baseUrl}}/api/v1/auditoria",
         body: {
           mode: "raw",
-          raw: JSON.stringify({ xml: AMOSTRAS_TRANSPORTE.cteBaseErrada.xml, laudo: true, formatoLaudo: "pdf" }, null, 2),
+          raw: JSON.stringify(
+            { xml: AMOSTRAS_TRANSPORTE.cteBaseErrada.xml, laudo: true, formatoLaudo: "pdf" },
+            null,
+            2,
+          ),
         },
         description:
           "Use um token com escopo apenas `auditar` para ver o 403 ESCOPO_INSUFICIENTE. " +
@@ -193,4 +194,8 @@ const collection = {
 
 mkdirSync("docs/api", { recursive: true });
 writeFileSync("docs/api/auditoria.postman_collection.json", JSON.stringify(collection, null, 2));
-console.log("docs/api/auditoria.postman_collection.json gerado com", collection.item.length, "requisições.");
+console.log(
+  "docs/api/auditoria.postman_collection.json gerado com",
+  collection.item.length,
+  "requisições.",
+);

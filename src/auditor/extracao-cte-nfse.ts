@@ -338,7 +338,9 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
     (serv ? (descendente(serv, "cNBS")?.texto ?? null) : null) ??
     (raizInf ? (descendente(raizInf, "cNBS")?.texto ?? null) : null);
   // ind_gIBSCBS diz se o detalhamento deve existir (0 = não deve, p/ CST 400/410/800/811/820).
-  const indGIbsCbs = ibsEl ? (ibsEl.atributos["ind_gIBSCBS"] ?? textoDe(ibsEl, "ind_gIBSCBS") ?? null) : null;
+  const indGIbsCbs = ibsEl
+    ? (ibsEl.atributos["ind_gIBSCBS"] ?? textoDe(ibsEl, "ind_gIBSCBS") ?? null)
+    : null;
   const indGTribRegular = tribGrupo ? (textoDe(tribGrupo, "ind_gTribRegular") ?? null) : null;
   const ajuste = trib ? filho(trib, "gIBSCBSAjuste") : null;
   const regTribNfse = prest ? filho(prest, "regTrib") : null;

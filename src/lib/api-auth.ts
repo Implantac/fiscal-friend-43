@@ -100,7 +100,8 @@ export function lerTokens(bruto: string | undefined): {
   const vistos = new Map<string, string>();
   for (const t of tokens) {
     const anterior = vistos.get(t.hash);
-    if (anterior) avisos.push(`Tokens "${anterior}" e "${t.nome}" têm o mesmo hash; vale o primeiro.`);
+    if (anterior)
+      avisos.push(`Tokens "${anterior}" e "${t.nome}" têm o mesmo hash; vale o primeiro.`);
     else vistos.set(t.hash, t.nome);
   }
   return { tokens, avisos };
@@ -127,7 +128,10 @@ export async function autenticar(
 ): Promise<ResultadoAutenticacao> {
   if (tokens.length === 0) {
     // Modo piloto: API aberta, mas a identidade diz que não houve autenticação.
-    return { ok: true, identidade: { nome: "anonimo", escopos: ["auditar", "laudo"], autenticado: false } };
+    return {
+      ok: true,
+      identidade: { nome: "anonimo", escopos: ["auditar", "laudo"], autenticado: false },
+    };
   }
   const enviado = extrairBearer(autorizacao);
   if (!enviado) return { ok: false, motivo: "sem-token", identidade: null };
@@ -221,7 +225,9 @@ export function criarLimitador(opcoes: OpcoesLimitador) {
   };
 }
 
-export function lerConfiguracaoLimite(env: Record<string, string | undefined> = {}): OpcoesLimitador {
+export function lerConfiguracaoLimite(
+  env: Record<string, string | undefined> = {},
+): OpcoesLimitador {
   const bruto = Number(env["API_RATE_LIMIT"] ?? "");
   const maximo = Number.isFinite(bruto) && bruto > 0 ? Math.floor(bruto) : 60;
   return { maximo, janelaMs: 60_000 };

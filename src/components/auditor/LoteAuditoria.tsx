@@ -62,7 +62,12 @@ export function LoteAuditoria({
     if (filtro === "todos") return estado.itens;
     return estado.itens.filter((i) => {
       if (filtro === "falha") return i.status === "falha";
-      if (filtro === "limpo") return i.status === "ok" && (i.relatorio?.resumo.erros ?? 0) === 0 && (i.relatorio?.resumo.riscos ?? 0) === 0;
+      if (filtro === "limpo")
+        return (
+          i.status === "ok" &&
+          (i.relatorio?.resumo.erros ?? 0) === 0 &&
+          (i.relatorio?.resumo.riscos ?? 0) === 0
+        );
       if (filtro === "erro") return (i.relatorio?.resumo.erros ?? 0) > 0;
       return (i.relatorio?.resumo.riscos ?? 0) > 0;
     });
@@ -249,7 +254,9 @@ export function LoteAuditoria({
               <Badge variant="outline">{resumo.documentosComRisco} com risco</Badge>
               {resumo.aprovados > 0 && <Badge variant="outline">{resumo.aprovados} limpo(s)</Badge>}
               {resumo.divergenciaCentavos > 0n && (
-                <Badge variant="outline">divergência R$ {formatar(resumo.divergenciaCentavos)}</Badge>
+                <Badge variant="outline">
+                  divergência R$ {formatar(resumo.divergenciaCentavos)}
+                </Badge>
               )}
             </div>
           </div>
@@ -339,13 +346,13 @@ function PainelReincidencia({ resumo }: { resumo: ResumoLote }) {
             <div key={e.cnpj ?? e.nome ?? "?"} className="rounded-md border p-2.5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{e.nome ?? "Emitente não informado"}</p>
+                  <p className="truncate text-sm font-medium">
+                    {e.nome ?? "Emitente não informado"}
+                  </p>
                   <p className="font-mono text-[11px] text-muted-foreground">{e.cnpj ?? "—"}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-semibold">
-                    R$ {formatar(e.divergenciaCentavos)}
-                  </p>
+                  <p className="text-sm font-semibold">R$ {formatar(e.divergenciaCentavos)}</p>
                   <p className="text-[11px] text-muted-foreground">
                     {e.documentos} doc · {e.comErro} erro · {e.comRisco} risco
                   </p>
@@ -502,8 +509,14 @@ function textoDoResumo(resumo: ResumoLote): string {
 
 /** Lote de demonstração: usa as mesmas amostras que a API e os testes. */
 const AMOSTRAS_PARA_LOTE: Array<{ nome: string; xml: string }> = [
-  { nome: "01-nfe-base-com-icms.xml", xml: AMOSTRAS.find((a) => a.id === "base-com-icms")!.gerar() },
-  { nome: "02-nfe-base-com-icms-repetida.xml", xml: AMOSTRAS.find((a) => a.id === "base-com-icms")!.gerar() },
+  {
+    nome: "01-nfe-base-com-icms.xml",
+    xml: AMOSTRAS.find((a) => a.id === "base-com-icms")!.gerar(),
+  },
+  {
+    nome: "02-nfe-base-com-icms-repetida.xml",
+    xml: AMOSTRAS.find((a) => a.id === "base-com-icms")!.gerar(),
+  },
   { nome: "03-nfse-defeitos-nt009.xml", xml: AMOSTRAS_TRANSPORTE.dpsDefeitosNt009.xml },
   { nome: "04-cte-base-errada.xml", xml: AMOSTRAS_TRANSPORTE.cteBaseErrada.xml },
   { nome: "05-nfe-correta.xml", xml: AMOSTRAS.find((a) => a.id === "correta")!.gerar() },

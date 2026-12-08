@@ -103,7 +103,9 @@ describe("resumirLote", () => {
     expect(r.emitentes[0]!.documentos).toBe(3);
     expect(r.emitentes[1]!.documentos).toBe(1);
     for (let i = 1; i < r.emitentes.length; i++) {
-      expect(r.emitentes[i - 1]!.divergenciaCentavos >= r.emitentes[i]!.divergenciaCentavos).toBe(true);
+      expect(r.emitentes[i - 1]!.divergenciaCentavos >= r.emitentes[i]!.divergenciaCentavos).toBe(
+        true,
+      );
     }
   });
 
@@ -119,11 +121,15 @@ describe("resumirLote", () => {
   it("padrão que aparece uma única vez não é reincidência", () => {
     const itens = auditarLoteLocal(entradas(["a", nfeErrada], ["b", nfeCorreta]));
     const r = resumirLote(itens);
-    expect(r.padroesReincidentes.every((p) => p.ocorrencias > 1 || p.emitentes.length > 1)).toBe(true);
+    expect(r.padroesReincidentes.every((p) => p.ocorrencias > 1 || p.emitentes.length > 1)).toBe(
+      true,
+    );
   });
 
   it("lote só com notas corretas não inventa reincidência nem custo", () => {
-    const itens = auditarLoteLocal(entradas(["a", nfeCorreta], ["b", AMOSTRAS_TRANSPORTE.dpsCorreta.xml]));
+    const itens = auditarLoteLocal(
+      entradas(["a", nfeCorreta], ["b", AMOSTRAS_TRANSPORTE.dpsCorreta.xml]),
+    );
     const r = resumirLote(itens);
     expect(r.falha).toBe(0);
     expect(r.documentosComErro).toBe(0);
@@ -132,13 +138,12 @@ describe("resumirLote", () => {
   });
 
   it("conta cada severidade separadamente", () => {
-    const itens = auditarLoteLocal(entradas(["a", nfeErrada], ["b", cteErrado], ["c", dpsDefeitos]));
+    const itens = auditarLoteLocal(
+      entradas(["a", nfeErrada], ["b", cteErrado], ["c", dpsDefeitos]),
+    );
     const r = resumirLote(itens);
     const soma =
-      r.porSeveridade.erro +
-      r.porSeveridade.risco +
-      r.porSeveridade.alerta +
-      r.porSeveridade.info;
+      r.porSeveridade.erro + r.porSeveridade.risco + r.porSeveridade.alerta + r.porSeveridade.info;
     const somaAchados = itens.reduce((n, i) => n + (i.relatorio?.achados.length ?? 0), 0);
     expect(soma).toBe(somaAchados);
     expect(r.porSeveridade.erro).toBeGreaterThan(0);

@@ -3,6 +3,32 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [1.3.0] — 2026-12-08 (merge do remoto: sessão/dados isolados no servidor)
+
+O repositório remoto recebeu 4 commits da Lovable durante a rodada. Merge feito
+**mantendo a versão de produção do TanStack** (react-start 1.170.1), porque o
+commit `8fb18da` rebaixava para 1.168.60 — a versão com CVE que já havíamos
+descartado.
+
+TRAZIDO DO REMOTO
+
+  - `sessao.server.ts` e `documento.server.ts`: helpers de sessão e banco
+    isolados em `*.server.ts`, importados dentro dos handlers. Impede que
+    Postgres e internals de sessão entrem no bundle do navegador (a regra de
+    lint já verificava; agora o código está de acordo com ela)
+  - `.lovable/north-star/north-star.md` e a regra de arquitetura no AGENTS.md
+
+MANTIDO DO NOSSO LADO
+
+  - `@tanstack/react-start` 1.170.1, `react-router` 1.171.0, `router-plugin`
+    1.170.1, `@lovable.dev/vite-tanstack-config` ^2.24.0 e o `bun.lock`
+
+VERIFICADO APÓS O MERGE
+
+  - typecheck, lint (0 erros) e 492 testes passando
+  - build `NITRO_PRESET=vercel` ok
+  - tela do auditor e lote funcionando no navegador
+
 ## [Não publicado] — 2026-12-08 (lote na tela + PDF da API de verdade)
 
 Duas frentes funcionais: o suporte passa a auditar a pasta de XMLs do dia na

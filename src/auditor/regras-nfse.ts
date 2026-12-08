@@ -47,9 +47,7 @@ export const CST_DISPENSA_DETALHAMENTO = new Set(["400", "410", "800", "811", "8
 /** Regimes do Simples na NFS-e (`regApIBSCBSSN`): 1, 2 ou 3. */
 const REGIMES_SN_VALIDOS = new Set(["1", "2", "3"]);
 
-function achado(
-  a: Omit<AchadoAuditoria, "fonte"> & { fonte?: string },
-): AchadoAuditoria {
+function achado(a: Omit<AchadoAuditoria, "fonte"> & { fonte?: string }): AchadoAuditoria {
   return { fonte: a.fonte ?? FONTE, ...a };
 }
 
@@ -159,8 +157,7 @@ export function verificarNfse(doc: DocumentoAuditado): AchadoAuditoria[] {
           "`ind_gIBSCBS = 0` manda a Sefin não destacar nada — o serviço sai sem tributo.",
         correcao:
           "Corrigir a regra que define `ind_gIBSCBS` no ERP: deve derivar do CST, não ser fixa em 0.",
-        suporte:
-          "Compare com uma DPS do mesmo CST que foi autorizada; o campo deve vir 1.",
+        suporte: "Compare com uma DPS do mesmo CST que foi autorizada; o campo deve vir 1.",
         regra: "NT 009, item 2.16",
         rejeicao: "E0901",
       }),

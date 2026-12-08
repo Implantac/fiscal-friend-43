@@ -17,7 +17,10 @@ const xmlNfe = AMOSTRAS.find((a) => a.id === "base-com-icms")!.gerar();
 const xmlQuebrado = "<NFe><infNFe></NFe>";
 
 let contador = 0;
-function configurarApi(): { env: Record<string, string>; limitador: ReturnType<typeof criarLimitador> } {
+function configurarApi(): {
+  env: Record<string, string>;
+  limitador: ReturnType<typeof criarLimitador>;
+} {
   contador += 1;
   return {
     env: { API_TOKENS: TOKENS, API_RATE_LIMIT: "1000" },
@@ -44,13 +47,21 @@ function pedido(
   return new Request(`http://local${caminho}`, init2);
 }
 
+/**
+ * Corpo JSON arbitrário: cada teste tipa o que lê. `unknown` obrigaria a
+ * afirmar o tipo antes de cada acesso e encheria o teste de ruído.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function json(resposta: Response): Promise<any> {
   return JSON.parse(await resposta.text());
 }
 
 describe("health check", () => {
   it("GET /saude responde sem token e informa a configuração", async () => {
-    const r = await atenderApiAuditoria(pedido("/api/v1/auditoria/saude", "", { metodo: "GET" }), configurarApi());
+    const r = await atenderApiAuditoria(
+      pedido("/api/v1/auditoria/saude", "", { metodo: "GET" }),
+      configurarApi(),
+    );
     expect(r.status).toBe(200);
     const corpo = await json(r);
     expect(corpo.ok).toBe(true);
@@ -116,7 +127,10 @@ describe("escopos", () => {
   it("token sem escopo laudo não gera PDF (403)", async () => {
     const corpo = JSON.stringify({ xml: xmlCte, laudo: true, formatoLaudo: "pdf" });
     const r = await atenderApiAuditoria(
-      pedido("/api/v1/auditoria", corpo, { token: "tok-consulta", contentType: "application/json" }),
+      pedido("/api/v1/auditoria", corpo, {
+        token: "tok-consulta",
+        contentType: "application/json",
+      }),
       configurarApi(),
     );
     expect(r.status).toBe(403);
@@ -171,7 +185,10 @@ describe("escopos", () => {
   it("laudo em texto no JSON não exige o escopo de PDF", async () => {
     const corpo = JSON.stringify({ xml: xmlCte, laudo: true });
     const r = await atenderApiAuditoria(
-      pedido("/api/v1/auditoria", corpo, { token: "tok-consulta", contentType: "application/json" }),
+      pedido("/api/v1/auditoria", corpo, {
+        token: "tok-consulta",
+        contentType: "application/json",
+      }),
       configurarApi(),
     );
     expect(r.status).toBe(200);
@@ -184,7 +201,10 @@ describe("limite de requisições", () => {
     const limitador = criarLimitador({ maximo: 2, janelaMs: 60_000 });
     const env = { API_TOKENS: TOKENS };
     const pedir = () =>
-      atenderApiAuditoria(pedido("/api/v1/auditoria", xmlCte, { token: "tok-suporte" }), { env, limitador });
+      atenderApiAuditoria(pedido("/api/v1/auditoria", xmlCte, { token: "tok-suporte" }), {
+        env,
+        limitador,
+      });
 
     expect((await pedir()).status).toBe(200);
     expect((await pedir()).status).toBe(200);
@@ -228,10 +248,15 @@ describe("lote", () => {
     expect(corpo.total).toBe(3);
     expect(corpo.sucesso).toBe(2);
     expect(corpo.falha).toBe(1);
-    expect(corpo.resultados.map((x: any) => x.id)).toEqual(["nota-1", "nota-2", "nota-3"]);
-    const falho = corpo.resultados.find((x: any) => x.id === "nota-3");
+    const resultados = corpo.resultados as Array<{
+      id: string;
+      status: number;
+      erro?: { codigo: string };
+    }>;
+    expect(resultados.map((x) => x.id)).toEqual(["nota-1", "nota-2", "nota-3"]);
+    const falho = resultados.find((x) => x.id === "nota-3")!;
     expect(falho.status).toBe(400);
-    expect(falho.erro.codigo).toBe("XML_INVALIDO");
+    expect(falho.erro?.codigo).toBe("XML_INVALIDO");
   });
 
   it("soma a divergência tributária do lote (é o que o gestor olha)", async () => {
@@ -254,13 +279,19 @@ describe("lote", () => {
 
   it("recusa lote vazio e lote acima do máximo, com mensagem clara", async () => {
     const vazio = await atenderApiAuditoria(
-      pedido("/api/v1/auditoria/lote", corpos([]), { token: "tok-suporte", contentType: "application/json" }),
+      pedido("/api/v1/auditoria/lote", corpos([]), {
+        token: "tok-suporte",
+        contentType: "application/json",
+      }),
       configurarApi(),
     );
     expect(vazio.status).toBe(400);
     expect((await json(vazio)).erro.mensagem).toContain("ao menos um documento");
 
-    const gigante = Array.from({ length: MAXIMO_DOCUMENTOS_LOTE + 1 }, (_, i) => ({ id: `n${i}`, xml: xmlCte }));
+    const gigante = Array.from({ length: MAXIMO_DOCUMENTOS_LOTE + 1 }, (_, i) => ({
+      id: `n${i}`,
+      xml: xmlCte,
+    }));
     const r = await atenderApiAuditoria(
       pedido("/api/v1/auditoria/lote", corpos(gigante), {
         token: "tok-suporte",
@@ -295,7 +326,9 @@ describe("lote", () => {
     expect(emitente.documentos).toBe(2);
     expect(emitente.comErro).toBeGreaterThanOrEqual(0);
     // A mesma nota repetida tem que aparecer como reincidência do padrão.
-    const base = emitente.padroes.find((p: any) => p.id === "PD-BASE-ICMS");
+    const base = (emitente.padroes as Array<{ id: string; ocorrencias: number }>).find(
+      (p) => p.id === "PD-BASE-ICMS",
+    )!;
     expect(base.ocorrencias).toBeGreaterThanOrEqual(2);
   });
 

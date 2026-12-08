@@ -89,10 +89,7 @@ export const MAXIMO_DOCUMENTOS_TELA = 200;
 
 /** Uma única fonte para o rótulo: o catálogo (`padroes.ts`). */
 export function rotuloResponsavel(chave: string): string {
-  return (
-    RESPONSAVEL_ROTULO[chave as keyof typeof RESPONSAVEL_ROTULO] ??
-    chave.replace(/_/g, " ")
-  );
+  return RESPONSAVEL_ROTULO[chave as keyof typeof RESPONSAVEL_ROTULO] ?? chave.replace(/_/g, " ");
 }
 
 /** Chave do agrupamento: CNPJ quando existe; senão o nome; senão "desconhecido". */
@@ -147,8 +144,7 @@ export function auditarParaLote(entrada: EntradaLote): ItemLoteLocal {
       padroes: diagnosticos.map((d) => d.padrao.id),
     };
   } catch (e) {
-    const linha =
-      e instanceof Error && "linha" in e ? (e as { linha: number | null }).linha : null;
+    const linha = e instanceof Error && "linha" in e ? (e as { linha: number | null }).linha : null;
     return {
       id: entrada.id,
       origem: entrada.origem,
@@ -174,7 +170,11 @@ function nomesDosPadroes(
   const mapa = new Map<string, { nome: string; responsavel: string }>();
   for (const item of itens) {
     if (!item.relatorio) continue;
-    const diags = diagnosticar(item.relatorio.documento, item.relatorio.itens, item.relatorio.achados);
+    const diags = diagnosticar(
+      item.relatorio.documento,
+      item.relatorio.itens,
+      item.relatorio.achados,
+    );
     for (const d of diags) {
       if (!mapa.has(d.padrao.id)) {
         mapa.set(d.padrao.id, {

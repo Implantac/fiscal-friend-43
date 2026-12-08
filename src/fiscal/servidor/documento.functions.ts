@@ -43,109 +43,13 @@ import type {
 } from "@/fiscal/ciclo-vida";
 import { estadoComValorFiscal } from "@/fiscal/ciclo-vida";
 import type { FiltroDocumentos } from "@/fiscal/persistencia";
-import { UnidadeTrabalhoMemoria } from "@/fiscal/persistencia";
-import { ServicoNumeracaoMemoria } from "@/fiscal/numeracao";
-import { AuditoriaMemoria } from "@/fiscal/auditoria";
 import { formatar } from "@/lib/money";
-import { decisaoAtual, tenantDevId } from "./ambiente";
-import { registroGlobal } from "./registro";
-import { estruturaDev, exigirContexto } from "./sessao.functions";
 import {
   criarDocumentoFiscal,
   listarDocumentosFiscais,
   transicionarDocumentoFiscal,
   transicoesDisponiveis,
-  type EmUnidadeDeTrabalho,
 } from "./documento";
-
-/* ------------------------------------------------------------------ unidades */
-
-/**
- * Mesmo motivo de `sessao.functions.ts`: em desenvolvimento o framework cria
- * mais de uma instância do módulo (`?tsr-serverfn-split`), e um `let` de módulo
- * abriria um pool de conexões por instância — e daria repositórios em memória
- * distintos para o login e para a consulta. `globalThis` garante um só.
- */
-interface RegistroDocumento {
-  unidadePostgres?: EmUnidadeDeTrabalho;
-  memoria?: UnidadeTrabalhoMemoria;
-}
-
-/** Registro em `globalThis`: sobrevive à duplicação de módulos em dev. */
-function registro(): RegistroDocumento {
-  return registroGlobal<RegistroDocumento>("__fiscal_friend_43_documento__");
-}
-
-/**
- * Unidade de trabalho do tenant.
- *
- * Postgres quando há conexão — e aí a unidade de trabalho é uma **transação**
- * com `set_config('app.tenant_id', …)`, que é o que faz a RLS valer. Memória em
- * desenvolvimento, onde não há banco: as escritas ficam no processo e somem ao
- * reiniciar, e a tela diz isso.
- */
-export async function unidadeDocumento(): Promise<EmUnidadeDeTrabalho> {
-  const decisao = decisaoAtual();
-  if (decisao.tipo === "erro") throw new Error(decisao.mensagem);
-  if (decisao.tipo === "memoria") return unidadeMemoria();
-
-  const reg = registro();
-  if (!reg.unidadePostgres) {
-    const { obterExecutor } = await import("./conexao-postgres");
-    const { criarRepositoriosPostgres } = await import("@/fiscal/persistencia-postgres");
-    const executor = obterExecutor();
-    const fabrica = criarRepositoriosPostgres(executor);
-
-    // A transação É a unidade de trabalho: BEGIN/COMMIT/ROLLBACK e o contexto de
-    // tenant ficam com o executor, não com o serviço.
-    reg.unidadePostgres = async (tenantId, fn) =>
-      executor.emTransacao(tenantId, (tx) => fn(fabrica));
-  }
-  return reg.unidadePostgres;
-}
-
-/**
- * Unidade de trabalho em memória — apenas desenvolvimento.
- *
- * `persistencia.ts`, `numeracao.ts` e `auditoria.ts` são módulos puros (sem
- * `node:*`), então podem ser importados estaticamente. A transação aqui é a de
- * `UnidadeTrabalhoMemoria`: staging, commit e rollback de verdade.
- */
-function unidadeMemoria(): EmUnidadeDeTrabalho {
-  const reg = registro();
-  if (!reg.memoria) {
-    reg.memoria = new UnidadeTrabalhoMemoria(new ServicoNumeracaoMemoria(), new AuditoriaMemoria());
-  }
-  const uow = reg.memoria;
-  return async (tenantId, fn) => {
-    void tenantId; // a unidade em memória é única; o tenant vai em cada consulta
-    try {
-      const resultado = await fn(uow);
-      await uow.commit();
-      return resultado;
-    } catch (erro) {
-      await uow.rollback();
-      throw erro;
-    }
-  };
-}
-
-/**
- * Empresa e estabelecimento a usar quando o chamador não informa.
- *
- * Só existe arranque de desenvolvimento: sem `DEV_AUTH_EMAIL` nada é criado, e
- * em produção a função devolve `undefined` — o documento então é recusado com
- * mensagem clara, em vez de apontar para um estabelecimento inventado.
- *
- * A lógica vive em `sessao.functions.ts` (`estruturaDev`) porque o login precisa
- * da mesma estrutura: duplicá-la aqui seria dois lugares para criar o mesmo
- * tenant com identificadores potencialmente diferentes.
- */
-async function estabelecimentoPadrao(): Promise<
-  { empresaId: string; estabelecimentoId: string } | undefined
-> {
-  return estruturaDev();
-}
 
 /* ---------------------------------------------------------------------- DTO */
 
@@ -241,6 +145,9 @@ export const listarDocumentos = createServerFn({ method: "GET" })
   .handler(
     async ({ data }): Promise<Resultado<{ documentos: DocumentoDto[]; memoria: boolean }>> => {
       try {
+        const { exigirContexto } = await import("./sessao.server");
+        const { unidadeDocumento } = await import("./documento.server");
+        const { decisaoAtual } = await import("./ambiente");
         const ctx = await exigirContexto();
         const filtro: FiltroDocumentos = {
           // Spread condicional: `exactOptionalPropertyTypes` proíbe atribuir
@@ -272,6 +179,8 @@ export const criarDocumento = createServerFn({ method: "POST" })
   .validator((d: unknown) => entradaCriar.parse(d))
   .handler(async ({ data }): Promise<Resultado<DocumentoDto>> => {
     try {
+      const { exigirContexto } = await import("./sessao.server");
+      const { unidadeDocumento, estabelecimentoPadrao } = await import("./documento.server");
       const ctx = await exigirContexto();
 
       let alvo =
@@ -320,6 +229,8 @@ export const avancarDocumento = createServerFn({ method: "POST" })
   .validator((d: unknown) => entradaTransicionar.parse(d))
   .handler(async ({ data }): Promise<Resultado<DocumentoDto>> => {
     try {
+      const { exigirContexto } = await import("./sessao.server");
+      const { unidadeDocumento } = await import("./documento.server");
       const ctx = await exigirContexto();
       const documento = await transicionarDocumentoFiscal(
         await unidadeDocumento(),
@@ -338,6 +249,7 @@ export const avancarDocumento = createServerFn({ method: "POST" })
 export const contextoAtual = createServerFn({ method: "GET" }).handler(
   async (): Promise<Resultado<ContextoUsuario>> => {
     try {
+      const { exigirContexto } = await import("./sessao.server");
       return { ok: true, dados: await exigirContexto() };
     } catch (e) {
       return falha(e);
@@ -346,6 +258,7 @@ export const contextoAtual = createServerFn({ method: "GET" }).handler(
 );
 
 /** Tenant de desenvolvimento padrão, para pré-preencher a tela de login. */
-export function tenantPadraoDev(): string {
+export const tenantPadraoDev = createServerFn({ method: "GET" }).handler(async () => {
+  const { tenantDevId } = await import("./ambiente");
   return tenantDevId(process.env["DEV_AUTH_TENANT"] ?? "tenant-dev");
-}
+});

@@ -523,7 +523,6 @@ export const PADROES: PadraoDefeito[] = [
         ].join("\n"),
     },
   },
-
 ];
 
 export interface DiagnosticoPadrao {

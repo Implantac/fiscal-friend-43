@@ -176,7 +176,10 @@ export function derivarFamilia(
  * Converte o relatório interno no payload público da API.
  * `laudo` só entra no payload quando a integração pede (ver opções do handler).
  */
-export function relatorioParaApi(relatorio: RelatorioAuditoria, laudo: string | null = null): RelatorioApi {
+export function relatorioParaApi(
+  relatorio: RelatorioAuditoria,
+  laudo: string | null = null,
+): RelatorioApi {
   const doc = relatorio.documento;
   const familia = derivarFamilia(doc.tipo, doc.modelo);
 

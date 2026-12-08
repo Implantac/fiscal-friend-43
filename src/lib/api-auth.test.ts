@@ -78,7 +78,7 @@ describe("lerTokens", () => {
   });
 
   it("não derruba a API por entrada malformada: descarta e avisa", () => {
-    const { tokens, avisos } = lerTokens("sem-hash; nome:curto:auditar; :hash", );
+    const { tokens, avisos } = lerTokens("sem-hash; nome:curto:auditar; :hash");
     expect(tokens).toHaveLength(0);
     expect(avisos.length).toBeGreaterThan(0);
   });
@@ -161,7 +161,7 @@ describe("autenticar", () => {
 
 describe("criarLimitador", () => {
   it("permite até o máximo e bloqueia o excedente", () => {
-    let t = 0;
+    const t = 0;
     const limitador = criarLimitador({ maximo: 3, janelaMs: 60_000, agora: () => t });
     expect(limitador.consumir("a").permitido).toBe(true);
     expect(limitador.consumir("a").permitido).toBe(true);

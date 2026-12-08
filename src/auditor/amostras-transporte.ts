@@ -146,7 +146,6 @@ const DPS_BASE_2027_ERRADA = `<?xml version="1.0" encoding="UTF-8"?>
  </infDPS>
 </DPS>`;
 
-
 /**
  * DPS com os três defeitos clássicos de quem adaptou o emissor de NF-e:
  *   - `ind_gIBSCBS = 0` num CST que exige detalhamento (E0901)
