@@ -39,6 +39,7 @@ import { Route as ReformaRouteImport } from './routes/reforma'
 import { Route as RegressaoRouteImport } from './routes/regressao'
 import { Route as SuporteRouteImport } from './routes/suporte'
 import { Route as XmlLabRouteImport } from './routes/xml-lab'
+import { Route as ApiV1AuditoriaRouteImport } from './routes/api.v1.auditoria'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -190,6 +191,11 @@ const XmlLabRoute = XmlLabRouteImport.update({
   path: '/xml-lab',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AuditoriaRoute = ApiV1AuditoriaRouteImport.update({
+  id: '/api/v1/auditoria',
+  path: '/api/v1/auditoria',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -222,6 +228,7 @@ export interface FileRoutesByFullPath {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -254,6 +261,7 @@ export interface FileRoutesByTo {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -287,6 +295,7 @@ export interface FileRoutesById {
   '/regressao': typeof RegressaoRoute
   '/suporte': typeof SuporteRoute
   '/xml-lab': typeof XmlLabRoute
+  '/api/v1/auditoria': typeof ApiV1AuditoriaRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -321,6 +330,7 @@ export interface FileRouteTypes {
     | '/regressao'
     | '/suporte'
     | '/xml-lab'
+    | '/api/v1/auditoria'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -353,6 +363,7 @@ export interface FileRouteTypes {
     | '/regressao'
     | '/suporte'
     | '/xml-lab'
+    | '/api/v1/auditoria'
   id:
     | '__root__'
     | '/'
@@ -385,6 +396,7 @@ export interface FileRouteTypes {
     | '/regressao'
     | '/suporte'
     | '/xml-lab'
+    | '/api/v1/auditoria'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -418,6 +430,7 @@ export interface RootRouteChildren {
   RegressaoRoute: typeof RegressaoRoute
   SuporteRoute: typeof SuporteRoute
   XmlLabRoute: typeof XmlLabRoute
+  ApiV1AuditoriaRoute: typeof ApiV1AuditoriaRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -632,6 +645,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof XmlLabRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/auditoria': {
+      id: '/api/v1/auditoria'
+      path: '/api/v1/auditoria'
+      fullPath: '/api/v1/auditoria'
+      preLoaderRoute: typeof ApiV1AuditoriaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -666,6 +686,7 @@ const rootRouteChildren: RootRouteChildren = {
   RegressaoRoute: RegressaoRoute,
   SuporteRoute: SuporteRoute,
   XmlLabRoute: XmlLabRoute,
+  ApiV1AuditoriaRoute: ApiV1AuditoriaRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

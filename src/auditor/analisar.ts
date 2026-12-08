@@ -308,9 +308,16 @@ function reais(v: Money): string {
 
 /* ---- 1. estrutura ------------------------------------------------------- */
 
-function verificarEstrutura(doc: DocumentoAuditado, raiz: ElementoXml): AchadoAuditoria[] {
+type Familia = "nfe" | "cte" | "nfse";
+
+function verificarEstrutura(
+  doc: DocumentoAuditado,
+  raiz: ElementoXml,
+  familia: Familia = "nfe",
+): AchadoAuditoria[] {
   const achados: AchadoAuditoria[] = [];
-  if (!doc.chave) {
+  // DPS/NFSe só ganham chave de 44 dígitos na autorização — ausência aqui não é erro.
+  if (!doc.chave && familia !== "nfse") {
     achados.push(
       criarAchado({
         id: "ESTRUTURA-CHAVE-AUSENTE",
@@ -1041,8 +1048,6 @@ export class ErroAuditoria extends Error {
   }
 }
 
-type Familia = "nfe" | "cte" | "nfse";
-
 /** Detecta a família documental pela raiz e delega a extração específica. */
 function escolherExtracao(raiz: ElementoXml): {
   documento: DocumentoAuditado;
@@ -1103,7 +1108,7 @@ export function analisarXml(texto: string, opcoes: OpcoesAnalise = {}): Relatori
   });
 
   const achados: AchadoAuditoria[] = [
-    ...verificarEstrutura(documento, raiz),
+    ...verificarEstrutura(documento, raiz, familia),
     ...observacoes.map((texto, i) =>
       criarAchado({
         id: `MODELO-OBS-${i}`,

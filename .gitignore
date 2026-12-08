@@ -32,4 +32,6 @@ dist-ssr
 *.sw?
 
 # Este projeto usa bun (bun.lock). Evita lockfiles duplicados.
-package-lock.json
+
+# Vercel
+.vercel

@@ -9,7 +9,7 @@ Continuação do auditor, na ordem pedida: operação, entrega e alcance.
 
 ### 1. Catálogo de defeitos e memória de casos
 
-- `src/auditor/padroes.ts` — **11 padrões de defeito** com causa provável,
+- `src/auditor/padroes.ts` — **10 padrões de defeito** com causa provável,
   responsável técnico, passos de confirmação, correção, alcance e **ticket
   pronto** (fundamento legal + evidências). O casamento é por sinais
   obrigatórios (achados + contexto), e padrões coexistem quando o defeito é

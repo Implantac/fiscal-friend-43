@@ -179,7 +179,7 @@ chamado" — e é isso que poupa a investigação de duas horas.
 
 ### 8.1 Como funciona
 
-`src/auditor/padroes.ts` registra 11 padrões. Cada um casa por **sinais
+`src/auditor/padroes.ts` registra 10 padrões. Cada um casa por **sinais
 obrigatórios** (IDs de achado + condições de contexto sobre o documento). O
 mesmo laudo pode disparar vários padrões — "ICMS na base" e "guia fiscal
 desatualizada" coexistem, e ambos os tickets são legítimos.

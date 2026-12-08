@@ -42,10 +42,11 @@ export interface OpcoesLaudo {
   incluirTicket?: boolean | undefined;
 }
 
-export async function gerarLaudoPdf(
-  relatorio: RelatorioAuditoria,
-  opcoes: OpcoesLaudo = {},
-): Promise<void> {
+/**
+ * Monta o documento jsPDF do laudo (uso interno das duas saídas: arquivo no
+ * navegador e bytes na API). Extraído para não duplicar 300 linhas de layout.
+ */
+async function montarLaudo(relatorio: RelatorioAuditoria, opcoes: OpcoesLaudo) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = 210;
@@ -297,8 +298,36 @@ export async function gerarLaudoPdf(
     { size: 7.5, cor: CORES.muted },
   );
 
-  const nome = `laudo-auditoria-${d.chave ?? "documento"}.pdf`;
+  return doc;
+}
+
+/** Gera o laudo e dispara o download no navegador (interface web). */
+export async function gerarLaudoPdf(
+  relatorio: RelatorioAuditoria,
+  opcoes: OpcoesLaudo = {},
+): Promise<void> {
+  const doc = await montarLaudo(relatorio, opcoes);
+  const nome = `laudo-auditoria-${relatorio.documento.chave ?? "documento"}.pdf`;
   doc.save(nome);
+}
+
+/** Gera o laudo e devolve os bytes (integração HTTP devolve application/pdf). */
+export async function gerarLaudoPdfBytes(
+  relatorio: RelatorioAuditoria,
+  opcoes: OpcoesLaudo = {},
+): Promise<Uint8Array> {
+  const doc = await montarLaudo(relatorio, opcoes);
+  const buffer = doc.output("arraybuffer") as ArrayBuffer;
+  return new Uint8Array(buffer);
+}
+
+/** Bytes em base64 (usado quando o transporte não aceita binário puro). */
+export async function gerarLaudoPdfBase64(
+  relatorio: RelatorioAuditoria,
+  opcoes: OpcoesLaudo = {},
+): Promise<string> {
+  const doc = await montarLaudo(relatorio, opcoes);
+  return doc.output("datauristring").split(",")[1] ?? "";
 }
 
 const ALTURA_PARCELA = 4;

@@ -109,7 +109,9 @@ export const PADROES: PadraoDefeito[] = [
     causaProvavel:
       "A rotina que monta o gIBSCBS provavelmente usa a mesma base do ICMS (vBC do grupo ICMS) em vez de recompor pela fórmula do art. 12. É o defeito mais comum de quem adaptou o emissor para a reforma.",
     sinais: {
-      achados: ["BASE-UB16-10*"],
+      // A NFS-e tem fórmula própria (NT 009): a base deduz vISSQN, vPIS e vCOFINS
+      // até 2026 — esquecer essas deduções produz o mesmo base inflada.
+      achados: ["BASE-UB16-10*", "BASE-NFSE-009*"],
       contexto: (ctx) => itensComDiferencaBase(ctx).some((i) => i.diferencaBase! < 0n),
     },
     passosConfirmacao: [
@@ -148,7 +150,7 @@ export const PADROES: PadraoDefeito[] = [
     causaProvavel:
       "A fórmula do ERP soma um componente que a lei não admite (ex.: IPI, ICMS-ST, FCP) ou deixou de excluir o desconto incondicional. A composição precisa ser conferida parcela a parcela no laudo.",
     sinais: {
-      achados: ["BASE-UB16-10*"],
+      achados: ["BASE-UB16-10*", "BASE-NFSE-009*"],
       contexto: (ctx) => itensComDiferencaBase(ctx).some((i) => i.diferencaBase! > 0n),
     },
     passosConfirmacao: [
