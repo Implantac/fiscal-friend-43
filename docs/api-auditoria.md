@@ -1,4 +1,4 @@
-# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.3.0)
+# API de Auditoria IBS/CBS — contrato v1.0 (serviço 1.3.1)
 
 API para o ERP da softwarehouse enviar um XML fiscal e receber o **laudo de auditoria** já estruturado (achados, impacto em R$, correção e ticket pronto).
 
@@ -46,6 +46,7 @@ Authorization: Bearer ff43_...
 | Token desconhecido ou revogado | `401` |
 | Token sem o escopo necessário | `403 ESCOPO_INSUFICIENTE` |
 | Sem `API_TOKENS` configurada | API **aberta** (modo piloto) — `/saude` informa `"autenticacao": "aberta"` |
+| `API_TOKENS` presente, mas nenhum token válido | `503 AUTENTICACAO_MAL_CONFIGURADA` — falha fechada, sem liberar acesso anônimo |
 
 **Escopos**
 
@@ -87,7 +88,7 @@ Janela deslizante de **60 requisições por minuto por token** (ajustável em `A
 {
   "ok": true,
   "servico": "fiscal-friend-43/auditoria",
-  "versaoServico": "1.3.0",
+  "versaoServico": "1.3.1",
   "versaoContrato": "1.0",
   "versaoTabelas": "NT 2025.002-RTC v1.60 (04/12/2026) · IT 2025.002 v1.71 (30/10/2026)",
   "autenticacao": "obrigatoria",

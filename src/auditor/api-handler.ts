@@ -43,7 +43,7 @@ export const LIMITE_CORPO_BYTES = 5_000_000;
 export const MAXIMO_DOCUMENTOS_LOTE = 50;
 
 /** Versão do serviço, exposta no health check. */
-export const VERSAO_SERVICO = "1.3.0";
+export const VERSAO_SERVICO = "1.3.1";
 
 export interface RequisicaoAuditoria {
   xml: string;
@@ -520,7 +520,9 @@ export async function atenderApiAuditoria(
   const ehLote = rota.endsWith("/lote");
 
   const env = opcoes.env ?? process.env;
+  const apiTokensInformados = Boolean(env["API_TOKENS"]?.trim());
   const { tokens, avisos } = lerTokens(env["API_TOKENS"]);
+  const autenticacaoMalConfigurada = apiTokensInformados && tokens.length === 0;
   if (avisos.length > 0) {
     for (const aviso of avisos) console.warn(`[api][${requestId}] ${aviso}`);
   }
@@ -529,7 +531,34 @@ export async function atenderApiAuditoria(
   // Saúde não exige token nem entra no limite: monitoramento não pode ser
   // bloqueado e não pode consumir a cota de quem trabalha.
   if (ehSaude && request.method === "GET") {
-    return comHeadersComuns(json(200, montarSaude(tokens.length > 0, limite.maximo)), base);
+    const saude = montarSaude(apiTokensInformados, limite.maximo);
+    if (autenticacaoMalConfigurada) {
+      return comHeadersComuns(
+        json(503, {
+          ...saude,
+          ok: false,
+          erro: {
+            codigo: "AUTENTICACAO_MAL_CONFIGURADA",
+            mensagem: "API_TOKENS está definida, mas nenhum token válido foi carregado.",
+          },
+        }),
+        base,
+      );
+    }
+    return comHeadersComuns(json(200, saude), base);
+  }
+
+  if (autenticacaoMalConfigurada) {
+    return comHeadersComuns(
+      erroJson(
+        503,
+        "AUTENTICACAO_MAL_CONFIGURADA",
+        "API_TOKENS está definida, mas nenhum token válido foi carregado.",
+        {},
+        base,
+      ),
+      base,
+    );
   }
 
   const autenticacao = await autenticar(request.headers.get("authorization"), tokens);

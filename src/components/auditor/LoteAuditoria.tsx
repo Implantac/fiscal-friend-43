@@ -17,6 +17,7 @@ import {
   Copy,
   Download,
   FileStack,
+  FileDown,
   ListFilter,
   OctagonAlert,
   RotateCcw,
@@ -39,6 +40,7 @@ import {
 import { AMOSTRAS } from "@/auditor/amostras";
 import { AMOSTRAS_TRANSPORTE } from "@/auditor/amostras-transporte";
 import { formatar } from "@/lib/money";
+import { baixarLaudoLotePdf } from "@/auditor/lote-pdf";
 
 type Filtro = "todos" | "erro" | "risco" | "limpo" | "falha";
 
@@ -54,6 +56,7 @@ export function LoteAuditoria({
   }>({ itens: [], entradas: new Map() });
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [ocupado, setOcupado] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
   const [arrastando, setArrastando] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -152,6 +155,20 @@ export function LoteAuditoria({
       toast.success("Resumo do lote copiado — pronto para o chamado.");
     } catch {
       toast.error("O navegador bloqueou a cópia.");
+    }
+  };
+
+  const baixarPdfLote = async () => {
+    setGerandoPdf(true);
+    try {
+      await baixarLaudoLotePdf(resumo, estado.itens);
+      toast.success("Laudo consolidado do lote baixado.", {
+        description: "O PDF foi gerado neste dispositivo; nenhum XML foi enviado.",
+      });
+    } catch {
+      toast.error("Não foi possível gerar o PDF do lote.");
+    } finally {
+      setGerandoPdf(false);
     }
   };
 
@@ -266,6 +283,15 @@ export function LoteAuditoria({
             </Button>
             <Button variant="outline" size="sm" onClick={baixarResumo}>
               <Download className="mr-1 h-4 w-4" /> .txt
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void baixarPdfLote()}
+              disabled={gerandoPdf || ocupado}
+              aria-label="Baixar laudo consolidado do lote em PDF"
+            >
+              <FileDown className="mr-1 h-4 w-4" /> {gerandoPdf ? "Gerando PDF…" : "Laudo PDF"}
             </Button>
             <Button variant="outline" size="sm" onClick={adicionarAmostras} disabled={ocupado}>
               <FileStack className="mr-1 h-4 w-4" /> Amostras

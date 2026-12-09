@@ -9,7 +9,7 @@
 const CTE_CORRETO = `<?xml version="1.0" encoding="UTF-8"?>
 <cteProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/cte">
  <CTe>
-  <infCte Id="CTe35260311222333000181570010000000011000000010" versao="4.00">
+  <infCte Id="CTe35260544555666000177570010000000011000000016" versao="4.00">
    <ide>
     <cUF>35</cUF><cCT>00000001</cCT><CFOP>6353</CFOP><natOp>Prestação de serviço de transporte</natOp>
     <mod>57</mod><serie>1</serie><nCT>1</nCT>
@@ -57,8 +57,8 @@ const CTE_CORRETO = `<?xml version="1.0" encoding="UTF-8"?>
 const CTE_BASE_ERrada = `<?xml version="1.0" encoding="UTF-8"?>
 <cteProc versao="4.00" xmlns="http://www.portalfiscal.inf.br/cte">
  <CTe>
-  <infCte Id="CTe35260311222333000181570010000000021000000011" versao="4.00">
-   <ide><cUF>35</cUF><mod>57</mod><serie>1</serie><nCT>2</nCT><dhEmi>2026-05-10T09:00:00-03:00</dhEmi><tpAmb>2</tpAmb></ide>
+  <infCte Id="CTe35260544555666000177570010000000021000000013" versao="4.00">
+   <ide><cUF>35</cUF><cCT>00000001</cCT><mod>57</mod><serie>1</serie><nCT>2</nCT><dhEmi>2026-05-10T09:00:00-03:00</dhEmi><tpEmis>1</tpEmis><tpAmb>2</tpAmb></ide>
    <emit><CNPJ>44555666000177</CNPJ><xNome>Transportadora Exemplo Ltda</xNome><CRT>3</CRT></emit>
    <dest><CNPJ>22333444000185</CNPJ><xNome>Cliente Exemplo SA</xNome></dest>
    <vPrest><vTPrest>1000.00</vTPrest><vRec>1000.00</vRec></vPrest>

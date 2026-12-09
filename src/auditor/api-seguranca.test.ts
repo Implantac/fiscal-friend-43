@@ -78,6 +78,18 @@ describe("health check", () => {
     const corpo = await json(r);
     expect(corpo.autenticacao).toBe("aberta");
   });
+
+  it("configuração de token presente, mas inválida, falha fechada no health", async () => {
+    const r = await atenderApiAuditoria(pedido("/api/v1/auditoria/saude", "", { metodo: "GET" }), {
+      env: { API_TOKENS: "suporte:hash-invalido:auditar" },
+      limitador: criarLimitador({ maximo: 60, janelaMs: 60_000 }),
+    });
+    const corpo = await json(r);
+    expect(r.status).toBe(503);
+    expect(corpo.ok).toBe(false);
+    expect(corpo.autenticacao).toBe("obrigatoria");
+    expect(corpo.erro.codigo).toBe("AUTENTICACAO_MAL_CONFIGURADA");
+  });
 });
 
 describe("autenticação", () => {
@@ -115,6 +127,16 @@ describe("autenticação", () => {
     });
     expect(r.status).toBe(200);
     expect(r.headers.get("x-identidade")).toBe("anonimo");
+  });
+
+  it("não abre a API se API_TOKENS foi definida, mas todos os tokens são inválidos", async () => {
+    const r = await atenderApiAuditoria(pedido("/api/v1/auditoria", xmlCte), {
+      env: { API_TOKENS: "suporte:hash-invalido:auditar" },
+      limitador: criarLimitador({ maximo: 60, janelaMs: 60_000 }),
+    });
+    expect(r.status).toBe(503);
+    const corpo = await json(r);
+    expect(corpo.erro.codigo).toBe("AUTENTICACAO_MAL_CONFIGURADA");
   });
 
   it("todo pedido leva x-request-id (rastreio no log)", async () => {

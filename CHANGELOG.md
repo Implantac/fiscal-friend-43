@@ -3,6 +3,37 @@
 Todas as mudanças relevantes deste repositório são registradas aqui.
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [1.3.1] — 2026-12-09 (PDF consolidado local + coerência da amostra CT-e)
+
+ADICIONADO
+
+  - Laudo consolidado do lote em PDF na aba Lote de XMLs: resumo executivo,
+    divergência total, ranking por emitente, reincidências e detalhamento de
+    cada documento/achado. O arquivo é montado e baixado no dispositivo; não
+    inclui o XML bruto nem faz chamada à API.
+  - Paginação e numeração verificadas em lotes com múltiplos documentos.
+
+CORRIGIDO
+
+  - As chaves de acesso das duas amostras CT-e agora correspondem ao CNPJ do
+    emitente, ao mês de emissão, ao modelo, série e número do CT-e, com dígito
+    verificador módulo 11 válido. Teste dedicado protege esses vínculos.
+  - Collection Postman regenerada com as amostras CT-e corrigidas.
+
+REVISÃO OPERACIONAL DA API (sem alteração de configuração)
+
+  - Em produção, `/saude` confirma `autenticacao: aberta` e limite anunciado de
+    60 requisições/minuto. A autenticação Bearer por hash SHA-256 e escopos já
+    existe, mas não está ativada no ambiente atual.
+  - Endurecido o caso de configuração quebrada: se `API_TOKENS` foi definida,
+    mas nenhuma entrada é válida, a API agora responde 503 em vez de cair
+    silenciosamente no modo aberto; `/saude` também sinaliza falha.
+  - O limitador é em memória por instância serverless; não garante cota global
+    entre instâncias. Antes de integrar com ERPs/clientes, ativar token e usar
+    rate limit compartilhado (Redis/Upstash). Não alterei isso para evitar
+    interromper consumidores que possam estar usando o modo piloto aberto.
+  - A análise da tela continua 100% local e não usa essa API.
+
 ## [1.3.0] — 2026-12-08 (merge do remoto: sessão/dados isolados no servidor)
 
 O repositório remoto recebeu 4 commits da Lovable durante a rodada. Merge feito
