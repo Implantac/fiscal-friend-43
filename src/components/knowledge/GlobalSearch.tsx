@@ -57,11 +57,13 @@ export function GlobalSearch() {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent"
+        aria-label="Buscar campo, regra, tag ou rejeição"
+        title="Buscar campo, regra, tag ou rejeição"
+        className="flex size-9 shrink-0 items-center justify-center gap-2 rounded-md border bg-background px-0 text-xs text-muted-foreground transition-colors hover:bg-accent sm:w-auto sm:px-3 sm:py-1.5"
       >
         <Search className="size-3.5" aria-hidden />
-        Buscar campo, regra, tag, rejeição…
-        <kbd className="ml-2 rounded border px-1 text-[10px]">Ctrl K</kbd>
+        <span className="hidden sm:inline">Buscar campo, regra, tag, rejeição…</span>
+        <kbd className="ml-2 hidden rounded border px-1 text-[10px] md:inline">Ctrl K</kbd>
       </button>
 
       <CommandDialog open={aberto} onOpenChange={setAberto}>

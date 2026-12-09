@@ -169,121 +169,131 @@ function Manifestacao() {
         </Alert>
       )}
 
-      <Documented docId="m1.tabela" className="rounded-lg border bg-surface shadow-panel">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-[100px]">Emissão</TableHead>
-              <TableHead className="min-w-[220px]">Emitente</TableHead>
-              <TableHead className="w-[170px]">CNPJ (fictício)</TableHead>
-              <TableHead className="w-[130px] text-right">Valor</TableHead>
-              <TableHead className="w-[250px]">Chave de acesso</TableHead>
-              <TableHead className="w-[150px]">Status</TableHead>
-              <TableHead className="w-[300px] text-right">Ações</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {notas.map((nota) => (
-              <TableRow key={nota.id}>
-                <TableCell className="font-mono text-xs">{dateBR(nota.emissaoISO)}</TableCell>
-                <TableCell>
-                  <span className="font-medium">{nota.emitente}</span>
-                  <span className="block text-xs text-muted-foreground">{nota.natureza}</span>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{formatCnpj(nota.cnpj)}</TableCell>
-                <TableCell className="text-right font-medium">{brl(nota.valor)}</TableCell>
-                <TableCell>
-                  <Documented docId="m1.chave" inline>
-                    <span className="flex items-center gap-1">
-                      <code className="whitespace-nowrap font-mono text-[10px] leading-tight text-muted-foreground">
-                        {formatChave(nota.chave)}
-                      </code>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-6 shrink-0"
-                        aria-label={`Copiar chave de acesso da nota de ${nota.emitente}`}
-                        onClick={() => void copiarChave(nota.chave)}
-                      >
-                        <Copy className="size-3.5" />
-                      </Button>
-                    </span>
-                  </Documented>
-                </TableCell>
-                <TableCell>
-                  <Badge className={statusBadge[nota.status].className} variant="secondary">
-                    {statusBadge[nota.status].label}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center justify-end gap-1">
-                    <Documented docId="m1.manifestar" inline>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button size="sm" variant="default" disabled={ocupado === nota.id}>
-                            {ocupado === nota.id ? (
-                              <Loader2 className="size-4 animate-spin" />
-                            ) : (
-                              <ShieldCheck className="size-4" />
-                            )}
-                            Manifestar
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Evento do destinatário (simulado)</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          {tipos.map((t) => (
-                            <DropdownMenuItem key={t} onSelect={() => escolher(nota, t)}>
-                              {rotuloManifestacao[t]}
-                            </DropdownMenuItem>
-                          ))}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </Documented>
-
-                    <Documented docId="m1.danfe" inline>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setDanfe(nota)}
-                        aria-label={`Ver DANFE demonstrativo de ${nota.emitente}`}
-                      >
-                        <Eye className="size-4" />
-                      </Button>
-                    </Documented>
-
-                    <Documented docId="m1.xml" inline>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void xml(nota)}
-                        disabled={ocupado === nota.id}
-                        title={
-                          nota.xmlDisponivel
-                            ? "Download simulado do XML"
-                            : "XML indisponível neste cenário"
-                        }
-                        aria-label={`Baixar XML simulado de ${nota.emitente}`}
-                      >
-                        <Download className="size-4" />
-                      </Button>
-                    </Documented>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setHistorico(nota)}
-                      aria-label={`Ver histórico de ações de ${nota.emitente}`}
-                    >
-                      <History className="size-4" />
-                    </Button>
-                  </div>
-                </TableCell>
+      <div
+        role="region"
+        aria-label="Tabela de notas recebidas; deslize horizontalmente para ver todas as colunas"
+        tabIndex={0}
+        className="w-full min-w-0 overflow-x-auto overscroll-x-contain rounded-lg border bg-surface shadow-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <p className="px-3 pt-2 text-xs text-muted-foreground">
+          Role horizontalmente para ver todas as colunas e ações.
+        </p>
+        <Documented docId="m1.tabela" className="w-max min-w-full">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[100px]">Emissão</TableHead>
+                <TableHead className="min-w-[220px]">Emitente</TableHead>
+                <TableHead className="w-[170px]">CNPJ (fictício)</TableHead>
+                <TableHead className="w-[130px] text-right">Valor</TableHead>
+                <TableHead className="w-[250px]">Chave de acesso</TableHead>
+                <TableHead className="w-[150px]">Status</TableHead>
+                <TableHead className="w-[300px] text-right">Ações</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Documented>
+            </TableHeader>
+            <TableBody>
+              {notas.map((nota) => (
+                <TableRow key={nota.id}>
+                  <TableCell className="font-mono text-xs">{dateBR(nota.emissaoISO)}</TableCell>
+                  <TableCell>
+                    <span className="font-medium">{nota.emitente}</span>
+                    <span className="block text-xs text-muted-foreground">{nota.natureza}</span>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">{formatCnpj(nota.cnpj)}</TableCell>
+                  <TableCell className="text-right font-medium">{brl(nota.valor)}</TableCell>
+                  <TableCell>
+                    <Documented docId="m1.chave" inline>
+                      <span className="flex items-center gap-1">
+                        <code className="whitespace-nowrap font-mono text-[10px] leading-tight text-muted-foreground">
+                          {formatChave(nota.chave)}
+                        </code>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="size-6 shrink-0"
+                          aria-label={`Copiar chave de acesso da nota de ${nota.emitente}`}
+                          onClick={() => void copiarChave(nota.chave)}
+                        >
+                          <Copy className="size-3.5" />
+                        </Button>
+                      </span>
+                    </Documented>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={statusBadge[nota.status].className} variant="secondary">
+                      {statusBadge[nota.status].label}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center justify-end gap-1">
+                      <Documented docId="m1.manifestar" inline>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="sm" variant="default" disabled={ocupado === nota.id}>
+                              {ocupado === nota.id ? (
+                                <Loader2 className="size-4 animate-spin" />
+                              ) : (
+                                <ShieldCheck className="size-4" />
+                              )}
+                              Manifestar
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Evento do destinatário (simulado)</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {tipos.map((t) => (
+                              <DropdownMenuItem key={t} onSelect={() => escolher(nota, t)}>
+                                {rotuloManifestacao[t]}
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </Documented>
+
+                      <Documented docId="m1.danfe" inline>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setDanfe(nota)}
+                          aria-label={`Ver DANFE demonstrativo de ${nota.emitente}`}
+                        >
+                          <Eye className="size-4" />
+                        </Button>
+                      </Documented>
+
+                      <Documented docId="m1.xml" inline>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => void xml(nota)}
+                          disabled={ocupado === nota.id}
+                          title={
+                            nota.xmlDisponivel
+                              ? "Download simulado do XML"
+                              : "XML indisponível neste cenário"
+                          }
+                          aria-label={`Baixar XML simulado de ${nota.emitente}`}
+                        >
+                          <Download className="size-4" />
+                        </Button>
+                      </Documented>
+
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setHistorico(nota)}
+                        aria-label={`Ver histórico de ações de ${nota.emitente}`}
+                      >
+                        <History className="size-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Documented>
+      </div>
 
       {/* Justificativa para eventos de recusa */}
       <Dialog open={!!pedido} onOpenChange={(o) => !o && setPedido(null)}>

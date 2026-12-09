@@ -46,7 +46,7 @@ export function EngineeringPanel() {
   return (
     <aside
       aria-label="Painel de engenharia"
-      className="flex w-[380px] shrink-0 flex-col border-l bg-surface"
+      className="hidden w-80 shrink-0 flex-col border-l bg-surface xl:flex 2xl:w-[380px]"
     >
       <div className="flex items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">

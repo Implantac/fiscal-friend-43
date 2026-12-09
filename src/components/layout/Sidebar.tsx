@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   Inbox,
   FileSearch,
@@ -121,16 +122,12 @@ const secoes = [
   },
 ] as const;
 
-export function Sidebar() {
+function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { devMode } = useSimulator();
-
   const visiveis = secoes.filter((s) => devMode || !("somenteDev" in s && s.somenteDev));
 
   return (
-    <nav
-      aria-label="Navegação principal"
-      className="flex w-60 shrink-0 flex-col overflow-y-auto bg-nav text-nav-foreground"
-    >
+    <nav aria-label="Navegação principal" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="px-4 py-4">
         <p className="text-sm font-semibold tracking-tight">Simulador Fiscal</p>
         <p className="text-xs text-nav-muted">Bíblia fiscal interativa</p>
@@ -148,7 +145,8 @@ export function Sidebar() {
                   <Link
                     to={m.to}
                     activeOptions={{ exact: m.to === "/" }}
-                    className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-nav-muted transition-colors hover:bg-nav-active hover:text-nav-foreground [&.active]:bg-nav-active [&.active]:text-nav-foreground"
+                    onClick={onNavigate}
+                    className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-nav-muted transition-colors hover:bg-nav-active hover:text-nav-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&.active]:bg-nav-active [&.active]:text-nav-foreground"
                   >
                     <m.icon className="size-4 shrink-0" aria-hidden />
                     <span className="min-w-0">
@@ -169,5 +167,31 @@ export function Sidebar() {
         )}
       </div>
     </nav>
+  );
+}
+
+export function Sidebar({
+  mobileOpen,
+  onMobileOpenChange,
+}: {
+  mobileOpen: boolean;
+  onMobileOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <>
+      <aside className="hidden w-60 shrink-0 flex-col overflow-hidden bg-nav text-nav-foreground md:flex">
+        <NavigationLinks />
+      </aside>
+
+      <Dialog open={mobileOpen} onOpenChange={onMobileOpenChange}>
+        <DialogContent className="fixed inset-y-0 left-0 top-0 block h-dvh w-[min(18rem,85vw)] max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 bg-nav p-0 text-nav-foreground shadow-xl md:hidden">
+          <DialogTitle className="sr-only">Menu de navegação</DialogTitle>
+          <DialogDescription className="sr-only">
+            Escolha uma área do simulador fiscal.
+          </DialogDescription>
+          <NavigationLinks onNavigate={() => onMobileOpenChange(false)} />
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

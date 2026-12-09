@@ -148,18 +148,24 @@ function AuditorPage() {
         <span>O XML não é enviado a nenhum servidor.</span>
       </div>
 
-      <Tabs value={aba} onValueChange={(v) => setAba(v as typeof aba)} className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="xml">
-            <Upload className="mr-1 h-4 w-4" /> Enviar XML do ERP
-          </TabsTrigger>
-          <TabsTrigger value="lote">
-            <FileStack className="mr-1 h-4 w-4" /> Lote de XMLs
-          </TabsTrigger>
-          <TabsTrigger value="simular">
-            <FlaskConical className="mr-1 h-4 w-4" /> Simular e gerar XML
-          </TabsTrigger>
-        </TabsList>
+      <Tabs
+        value={aba}
+        onValueChange={(v) => setAba(v as typeof aba)}
+        className="min-w-0 space-y-4"
+      >
+        <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain">
+          <TabsList className="w-max justify-start">
+            <TabsTrigger value="xml">
+              <Upload className="mr-1 h-4 w-4" /> Enviar XML do ERP
+            </TabsTrigger>
+            <TabsTrigger value="lote">
+              <FileStack className="mr-1 h-4 w-4" /> Lote de XMLs
+            </TabsTrigger>
+            <TabsTrigger value="simular">
+              <FlaskConical className="mr-1 h-4 w-4" /> Simular e gerar XML
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="xml" className="space-y-4">
           <Card>

@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Sidebar } from "./Sidebar";
 import { Header } from "./Header";
@@ -35,14 +35,15 @@ function useAtalhosSimulados() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   useAtalhosSimulados();
+  const [menuMobileAberto, setMenuMobileAberto] = useState(false);
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
-      <Sidebar />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <Header />
-        <div className="flex min-h-0 flex-1">
-          <main className="min-w-0 flex-1 overflow-y-auto p-5">
+    <div className="flex h-dvh min-h-0 overflow-hidden bg-background">
+      <Sidebar mobileOpen={menuMobileAberto} onMobileOpenChange={setMenuMobileAberto} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <Header onOpenMenu={() => setMenuMobileAberto(true)} />
+        <div className="flex min-h-0 min-w-0 flex-1">
+          <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 sm:p-5">
             <AcademyStepper />
             {children}
           </main>

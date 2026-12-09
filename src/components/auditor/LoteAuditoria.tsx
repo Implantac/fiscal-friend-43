@@ -201,10 +201,10 @@ export function LoteAuditoria({
           >
             <FileStack className="h-10 w-10 text-muted-foreground" />
             <div>
-              <p className="font-medium">Arraste a pasta de XMLs do dia</p>
+              <p className="font-medium">Arraste arquivos XML para cá</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Até {MAXIMO_DOCUMENTOS_TELA} documentos. Cada um é auditado aqui no navegador — o
-                XML não sai da máquina.
+                Selecione ou arraste vários arquivos de uma vez (até {MAXIMO_DOCUMENTOS_TELA}). A
+                auditoria acontece aqui no navegador — os XMLs não saem da máquina.
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">

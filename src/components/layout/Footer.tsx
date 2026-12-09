@@ -5,7 +5,7 @@ export function Footer() {
   const ultimo = log[0];
 
   return (
-    <footer className="flex h-9 shrink-0 items-center justify-between gap-4 border-t bg-surface px-4 text-xs text-muted-foreground">
+    <footer className="hidden h-9 shrink-0 items-center justify-between gap-4 border-t bg-surface px-4 text-xs text-muted-foreground md:flex">
       <div className="flex items-center gap-4">
         <span>
           <kbd className="rounded border px-1 font-mono">F9</kbd> salvar rascunho simulado
