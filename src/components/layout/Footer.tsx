@@ -11,7 +11,7 @@ export function Footer() {
           <kbd className="rounded border px-1 font-mono">F9</kbd> salvar rascunho simulado
         </span>
         <span>
-          <kbd className="rounded border px-1 font-mono">F10</kbd> transmitir (simulado)
+          <kbd className="rounded border px-1 font-mono">F10</kbd> testar transmissão (simulado)
         </span>
         <span className="hidden md:inline">
           <kbd className="rounded border px-1 font-mono">Tab</kbd> navegação por teclado

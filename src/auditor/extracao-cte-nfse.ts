@@ -22,16 +22,17 @@
  * CT-e: o valor do serviço de transporte é `vPrest/vTPrest`, e os componentes
  * do frete (vRec, vComp) formam o valor. ICMS destacado sai da base.
  *
- * NFS-e: vBC = vServ − descIncond − vCalcAjusteBCIBSCBS − vISSQN − vPIS − vCOFINS
- *        ATÉ 2026. De 2027 a 2032 a fórmula muda: PIS e COFINS DEIXAM de ser
- *        excluídos (NT 009, item 2.16). É um dos defeitos mais prováveis de ERP
- *        que congelou a fórmula de 2026 — e a auditoria avisa.
+ * NFS-e: vBC = vServ − descIncond − (ajuste geral OU de imóvel) − vISSQN
+ *        + ajuste de comércio exterior − vPIS − vCOFINS (até 2026); a partir
+ *        de 2027, PIS/COFINS deixam de ser excluídos (NT 009 v1.01, itens 2.3,
+ *        2.13 e 2.16). A auditoria só calcula os componentes extraídos; campos
+ *        de ajuste ausentes/desconhecidos não são inferidos.
  */
 
 import { ZERO, type Money } from "@/lib/money";
 import { descendente, descendentes, filho, textoDe, type ElementoXml } from "./parser";
 import { moneyDe } from "./motor";
-import type { BlocoIbsCbs, DocumentoAuditado, ItemAuditado } from "./tipos";
+import type { BlocoIbsCbs, DocumentoAuditado, ItemAuditado, NfseExtras } from "./tipos";
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -342,7 +343,12 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
     ? (ibsEl.atributos["ind_gIBSCBS"] ?? textoDe(ibsEl, "ind_gIBSCBS") ?? null)
     : null;
   const indGTribRegular = tribGrupo ? (textoDe(tribGrupo, "ind_gTribRegular") ?? null) : null;
-  const ajuste = trib ? filho(trib, "gIBSCBSAjuste") : null;
+  // NT 009 v1.01: os valores agregados de ajuste ficam em IBSCBS/valores,
+  // enquanto o ajuste positivo/negativo de comércio exterior fica em
+  // valores/vAjusteBC na estrutura geral do serviço.
+  const ajusteGeral = ibsEl ? descendente(ibsEl, "vCalcAjusteBCIBSCBS") : null;
+  const ajusteImovel = ibsEl ? descendente(ibsEl, "vCalcAjusteBCLocImoveis") : null;
+  const ajusteComExt = valores ? descendente(valores, "vAjusteBCIBSCBSComExt") : null;
   const regTribNfse = prest ? filho(prest, "regTrib") : null;
   const regApIBSCBSSN = regTribNfse ? (textoDe(regTribNfse, "regApIBSCBSSN") ?? null) : null;
 
@@ -449,8 +455,10 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
       indGIbsCbs,
       indGTribRegular,
       regApIBSCBSSN,
-      temAjusteBase: ajuste != null,
-      vCalcAjusteBCIBSCBS: ajuste ? textoDe(ajuste, "vCalcAjusteBCIBSCBS") : null,
+      temAjusteBase: ajusteGeral != null || ajusteImovel != null || ajusteComExt != null,
+      vCalcAjusteBCIBSCBS: ajusteGeral?.texto ?? null,
+      vCalcAjusteBCLocImoveis: ajusteImovel?.texto ?? null,
+      vAjusteBCIBSCBSComExt: ajusteComExt?.texto ?? null,
     },
     itens: [item],
     totais: {
@@ -512,6 +520,7 @@ export function extrairNfse(raiz: ElementoXml): ResultadoExtracao {
 export function baseNfseEsperada(
   item: ItemAuditado,
   ano: number,
+  nfse?: NfseExtras,
 ): { total: Money; parcelas: { rotulo: string; sinal: 1 | -1; valor: Money }[] } {
   const parcelas: { rotulo: string; sinal: 1 | -1; valor: Money }[] = [];
   const vServ = moneyDe(item.vServ);
@@ -519,9 +528,24 @@ export function baseNfseEsperada(
   const iss = moneyDe(item.vISSQN);
   const pis = moneyDe(item.pis?.valor);
   const cofins = moneyDe(item.cofins?.valor);
+  const ajusteGeral = moneyDe(nfse?.vCalcAjusteBCIBSCBS);
+  const ajusteImovel = moneyDe(nfse?.vCalcAjusteBCLocImoveis);
+  const ajusteComExt = moneyDe(nfse?.vAjusteBCIBSCBSComExt);
   if (vServ != null) parcelas.push({ rotulo: "Valor do serviço", sinal: 1, valor: vServ });
   if (desc != null) parcelas.push({ rotulo: "Desconto incondicional", sinal: -1, valor: desc });
+  // A NT 009 apresenta os ajustes gerais e os de locação como alternativas.
+  // Não os somamos entre si, para evitar dupla dedução se o XML vier incoerente.
+  const ajusteRedutor = ajusteGeral ?? ajusteImovel;
+  if (ajusteRedutor != null) {
+    parcelas.push({
+      rotulo: ajusteGeral != null ? "Ajustes IBS/CBS" : "Ajuste de imóvel IBS/CBS",
+      sinal: -1,
+      valor: ajusteRedutor,
+    });
+  }
   if (iss != null) parcelas.push({ rotulo: "ISSQN", sinal: -1, valor: iss });
+  if (ajusteComExt != null)
+    parcelas.push({ rotulo: "Ajuste de comércio exterior IBS/CBS", sinal: 1, valor: ajusteComExt });
   if (ano <= 2026) {
     if (pis != null) parcelas.push({ rotulo: "PIS", sinal: -1, valor: pis });
     if (cofins != null) parcelas.push({ rotulo: "COFINS", sinal: -1, valor: cofins });
@@ -535,4 +559,4 @@ export function baseNfseEsperada(
 
 /** Explica a diferença entre a base da NFS-e e a base do modelo NF-e. */
 export const NOTA_FORMULA_NFSE =
-  "Fórmula da NFS-e (NT 009): vBC = vServ − descIncond − ajustes − vISSQN − vPIS − vCOFINS ATÉ 2026. A partir de 2027, PIS e COFINS deixam de ser excluídos da base — ERP que congelou a fórmula de 2026 passa a apurar base menor que a lei.";
+  "Fórmula específica da NT 009 v1.01: serviço − desconto incondicional − (ajuste geral ou de imóvel) − ISSQN + ajuste de comércio exterior; até 2026 também exclui PIS e COFINS. De 2027 a 2032, PIS/COFINS deixam de ser excluídos. A regra varia por modelo e ano; confira os campos de ajuste e a vigência aplicável.";

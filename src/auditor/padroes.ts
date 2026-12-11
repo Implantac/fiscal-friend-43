@@ -127,7 +127,7 @@ export const PADROES: PadraoDefeito[] = [
         [
           "**Defeito:** a base de cálculo do IBS/CBS está sendo composta com o ICMS incluído.",
           "",
-          "**Por que importa:** a regra UB16-10 (que conferiria a composição) está como implementação futura no autorizador, então a SEFAZ autoriza a nota mesmo com a base errada. O imposto sai a menor e a divergência aparece só na apuração.",
+          "**Por que importa:** o laboratório encontrou diferença entre a base do XML e a composição de referência. A NT 2026.008 v1.02 lista UB16-10 como regra removida para NF-e/NFC-e; este diagnóstico não prevê a decisão do autorizador nem substitui a validação por modelo e vigência.",
           "",
           "**Fundamento:** LC 214/2025, art. 12, § 2º, V — de 2026 a 2032 o ICMS não integra a base do IBS/CBS.",
           "",
@@ -303,7 +303,7 @@ export const PADROES: PadraoDefeito[] = [
     alcance: "todos_os_clientes",
     responsavel: "motor_fiscal",
     causaProvavel:
-      "O motor arredonda em ponto diferente (por item, por total, ou com critério bancário) do usado pelo autorizador. A SEFAZ tolera 1 centavo, então a nota passa, mas o valor apurado fica diferente do calculado pela Receita.",
+      "O motor pode arredondar em ponto diferente (por item ou total, ou usar critério bancário) da referência adotada. O achado sinaliza diferença de cálculo; a tolerância de validação deve ser verificada para a regra, versão e modelo aplicáveis.",
     sinais: { achados: ["ARRED-*"] },
     passosConfirmacao: [
       "Verificar se a diferença é exatamente 1 centavo (indício de arredondamento, não de alíquota).",

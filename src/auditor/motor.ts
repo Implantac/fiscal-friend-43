@@ -4,26 +4,17 @@
  * ============================================================================
  * A TESE DESTE MOTOR
  * ============================================================================
- * O autorizador da SEFAZ NÃO confere a composição da base do IBS/CBS. A regra
- * UB16-10 — que compararia o vBC com a soma dos campos do item (art. 12 da
- * LC 214/2025) — está marcada como "implementação futura" na NT 2025.002 e foi
- * removida pela NT 2026.008. O autorizador só confere a conta **a partir da
- * base informada** (vBC × alíquota), com tolerância de 1 centavo.
+ * O motor calcula uma expectativa independente de base para o laboratório.
+ * Na NF-e/NFC-e, a NT 2025.002 descreveu UB16-10 como "implementação futura";
+ * a NT 2026.008 v1.02 lista essa regra entre as removidas. Isso não autoriza
+ * generalizar o comportamento para todos os modelos, versões ou validadores.
+ * O achado de composição abaixo é um diagnóstico do laboratório, não uma
+ * previsão de rejeição nem garantia de que um documento foi autorizado sem erro.
  *
- * Consequência prática: uma nota pode ser AUTORIZADA com base de cálculo
- * errada, porque a SEFAZ nunca comparou o vBC com os campos que o compõem.
- * Zero rejeição, imposto errado.
- *
- * Este motor fecha exatamente essa lacuna. Por isso ele calcula **duas**
- * expectativas, e elas nunca se confundem:
- *
- *   1. `esperadoSefaz`  — base DO XML × alíquota. É o que a SEFAZ confere.
- *                         Divergir aqui = rejeição (1041/1052/1069).
- *   2. `recalculadoLegal` — base DA LEI × alíquota. É o que a lei manda.
- *                         Divergir aqui = imposto errado sem rejeição.
- *
- * Misturar as duas produz o relatório confuso que este produto existe para
- * substituir: um erro de base não pode aparecer como "erro de multiplicação".
+ * O motor calcula duas referências separadas para não misturar a conta
+ * aritmética feita com os dados do XML e a recomposição legal/modelar do
+ * laboratório. A regra e a consequência operacional de qualquer divergência
+ * precisam ser verificadas na versão vigente para o documento específico.
  *
  * ============================================================================
  * COMPOSIÇÃO DA BASE (UB16-10 / LC 214 art. 12)
@@ -116,7 +107,21 @@ export function pisCofinsDoItem(
   if (vPis != null) componentes.push({ rotulo: "PIS", tag: "vPIS", sinal: -1, valor: vPis });
   if (vCofins != null)
     componentes.push({ rotulo: "COFINS", tag: "vCOFINS", sinal: -1, valor: vCofins });
-  return { total: (vPis ?? ZERO) + (vCofins ?? ZERO), componentes };
+
+  // UB16-10 descreveu exceções para PIS/COFINS-ST somados ao total da NF-e:
+  // quando o indicador é 1, não subtrair a parcela ST da base do IBS/CBS.
+  // Os flags estão no grupo PISST/COFINSST (NT 2020.005).
+  const vPisST = moneyDe(pis?.valorST);
+  if (vPisST != null && pis?.somaST !== "1") {
+    componentes.push({ rotulo: "PIS-ST", tag: "PISST/vPIS", sinal: -1, valor: vPisST });
+  }
+  const vCofinsST = moneyDe(cofins?.valorST);
+  if (vCofinsST != null && cofins?.somaST !== "1") {
+    componentes.push({ rotulo: "COFINS-ST", tag: "COFINSST/vCOFINS", sinal: -1, valor: vCofinsST });
+  }
+
+  const total = componentes.reduce<Money>((acc, c) => acc + c.valor, ZERO);
+  return { total, componentes };
 }
 
 /* ------------------------------------------------------ composição da base */

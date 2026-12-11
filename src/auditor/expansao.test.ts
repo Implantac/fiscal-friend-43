@@ -34,6 +34,46 @@ describe("CT-e", () => {
 });
 
 describe("NFS-e", () => {
+  it("inclui os ajustes da NT 009 v1.01 no cálculo de referência", () => {
+    // Cálculo independente em centavos para o cenário sintético:
+    // 1.000,00 − 50,00 ISS − 25,00 ajuste redutor + 10,00 ajuste externo
+    // − 6,50 PIS − 30,00 COFINS = 898,50 em 2026.
+    const xml2026 = AMOSTRAS_TRANSPORTE.dpsCorreta.xml
+      .replace(
+        "<vServ>1000.00</vServ>",
+        "<vServ>1000.00</vServ><vAjusteBC><vAjusteBCIBSCBSComExt>10.00</vAjusteBCIBSCBSComExt></vAjusteBC>",
+      )
+      .replace(
+        "<valores>\n    <trib>",
+        "<valores>\n    <vCalcAjusteBCIBSCBS>25.00</vCalcAjusteBCIBSCBS>\n    <trib>",
+      )
+      .replace("<vBC>913.50</vBC>", "<vBC>898.50</vBC>");
+    const r2026 = analisarXml(xml2026, { incluirLinhas: false });
+    expect(r2026.documento.nfse?.vCalcAjusteBCIBSCBS).toBe("25.00");
+    expect(r2026.documento.nfse?.vAjusteBCIBSCBSComExt).toBe("10.00");
+    expect(r2026.itens[0]!.baseRecalculada).toBe(89850n);
+    expect(r2026.achados.filter((a) => a.id.startsWith("BASE-NFSE"))).toHaveLength(0);
+
+    const xmlLocacao = xml2026.replaceAll("vCalcAjusteBCIBSCBS", "vCalcAjusteBCLocImoveis");
+    const rLocacao = analisarXml(xmlLocacao, { incluirLinhas: false });
+    expect(rLocacao.documento.nfse?.vCalcAjusteBCLocImoveis).toBe("25.00");
+    expect(rLocacao.itens[0]!.baseRecalculada).toBe(89850n);
+
+    // 2027: os mesmos componentes sem PIS/COFINS -> 935,00.
+    const xml2027 = AMOSTRAS_TRANSPORTE.dpsBase2027.xml
+      .replace(
+        "<vServ>1000.00</vServ>",
+        "<vServ>1000.00</vServ><vAjusteBC><vAjusteBCIBSCBSComExt>10.00</vAjusteBCIBSCBSComExt></vAjusteBC>",
+      )
+      .replace(
+        "<valores>\n    <trib>",
+        "<valores>\n    <vCalcAjusteBCIBSCBS>25.00</vCalcAjusteBCIBSCBS>\n    <trib>",
+      )
+      .replace("<vBC>913.50</vBC>", "<vBC>935.00</vBC>");
+    const r2027 = analisarXml(xml2027, { incluirLinhas: false });
+    expect(r2027.itens[0]!.baseRecalculada).toBe(93500n);
+    expect(r2027.achados.filter((a) => a.id.startsWith("BASE-NFSE"))).toHaveLength(0);
+  });
   it("reconhece a DPS e lê CST/cClassTrib de trib (NT 009)", () => {
     const r = analisarXml(AMOSTRAS_TRANSPORTE.dpsCorreta.xml, { incluirLinhas: false });
     expect(r.documento.modelo).toBe("NFS-e");

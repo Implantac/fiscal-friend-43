@@ -90,6 +90,8 @@ export interface BlocoPisCofins {
   aliq: string | null;
   valor: string | null;
   valorST: string | null;
+  /** Indicador do XML: 1 = valor ST compõe o total da NF-e. */
+  somaST?: string | null;
   linha: number | null;
 }
 
@@ -267,13 +269,13 @@ export interface TributoRecalculado {
   viaReducao: boolean;
   valorXml: Money | null;
   /**
-   * Expectativa da SEFAZ: base **do XML** × alíquota efetiva.
-   * Divergir disto é rejeição (1041/1052/1069).
+   * Referência aritmética: base **do XML** × alíquota efetiva. Não garante
+   * rejeição: a validação real depende do modelo, versão, ambiente e vigência.
    */
   esperadoSefaz: Money | null;
   /**
-   * Expectativa da LEI: base **recomposta pelo art. 12** × alíquota efetiva.
-   * Divergir disto é imposto errado sem rejeição — o achado que o mercado não tem.
+   * Referência do laboratório: base recomposta conforme a regra/modelo
+   * implementado × alíquota efetiva. Divergência exige revisão fiscal.
    */
   recalculadoLegal: Money | null;
   /** esperadoSefaz − valorXml. */
@@ -322,8 +324,12 @@ export interface NfseExtras {
   regApIBSCBSSN: string | null;
   /** Há bloco de ajuste da base (`gIBSCBSAjuste`). */
   temAjusteBase: boolean;
-  /** `vCalcAjusteBCIBSCBS` quando declarado. */
+  /** `vCalcAjusteBCIBSCBS` — ajustes/reembolsos que não integram a base. */
   vCalcAjusteBCIBSCBS: string | null;
+  /** `vCalcAjusteBCLocImoveis` — ajuste específico de locação de imóveis. */
+  vCalcAjusteBCLocImoveis: string | null;
+  /** Ajuste de base de comércio exterior; pode ser positivo ou negativo. */
+  vAjusteBCIBSCBSComExt: string | null;
 }
 
 export interface ResumoAuditoria {

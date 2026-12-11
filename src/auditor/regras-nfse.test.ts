@@ -126,6 +126,8 @@ describe("resumoNfse", () => {
       regApIBSCBSSN: "1",
       temAjusteBase: false,
       vCalcAjusteBCIBSCBS: null,
+      vCalcAjusteBCLocImoveis: null,
+      vAjusteBCIBSCBSComExt: null,
     });
     expect(texto).toContain("cIndOp 100301");
     expect(texto).toContain("NBS 115021000");
@@ -142,6 +144,8 @@ describe("resumoNfse", () => {
       regApIBSCBSSN: null,
       temAjusteBase: false,
       vCalcAjusteBCIBSCBS: null,
+      vCalcAjusteBCLocImoveis: null,
+      vAjusteBCIBSCBSComExt: null,
     });
     expect(texto).toContain("sem cIndOp");
     expect(texto).toContain("sem NBS");

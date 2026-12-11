@@ -85,18 +85,22 @@ function blocoIcms(el: ElementoXml | null): BlocoIcms | null {
 
 function blocoPisCofins(el: ElementoXml | null, raizTag: "PIS" | "COFINS"): BlocoPisCofins | null {
   const raiz = filho(el, raizTag);
-  if (!raiz) return null;
-  const grupo = raiz.filhos[0];
-  if (!grupo) return null;
-  const t = (tag: string) => textoDe(grupo, tag);
+  const grupo = raiz?.filhos[0] ?? null;
+  const tagST = raizTag === "PIS" ? "PISST" : "COFINSST";
+  const tagValorST = raizTag === "PIS" ? "vPIS" : "vCOFINS";
+  const tagSomaST = raizTag === "PIS" ? "indSomaPISST" : "indSomaCOFINSST";
+  const grupoST = filho(el, tagST);
+  if (!grupo && !grupoST) return null;
+  const t = (tag: string) => (grupo ? textoDe(grupo, tag) : null);
   return {
-    grupo: grupo.nome,
+    grupo: grupo?.nome ?? null,
     cst: t("CST"),
     vBC: t("vBC"),
     aliq: t("pPIS") ?? t("pCOFINS"),
     valor: t("vPIS") ?? t("vCOFINS"),
-    valorST: t("vPISST") ?? t("vCOFINSST"),
-    linha: grupo.linha,
+    valorST: grupoST ? textoDe(grupoST, tagValorST) : null,
+    somaST: grupoST ? textoDe(grupoST, tagSomaST) : null,
+    linha: grupo?.linha ?? grupoST?.linha ?? null,
   };
 }
 
@@ -408,11 +412,11 @@ function verificarPresenca(doc: DocumentoAuditado): AchadoAuditoria[] {
         encontrado: "ausente",
         esperado: "IBSCBS/CST + cClassTrib (e gIBSCBS quando o CST exigir cálculo)",
         explicacao:
-          "Desde 01/01/2026 o preenchimento é obrigado pela LC 214/2025; o Ato Conjunto RFB/CGIBS nº 4/2026 fixou 03/08/2026 para o regime normal. Na NT 2025.002 v1.60 a regra UB12-10 (rejeição 1115) está como implementação futura em produção — a nota passa hoje, mas com omissão de campo legalmente exigido.",
+          "O preenchimento decorre da LC 214/2025 e do cronograma aplicável. A NT 2025.002 v1.60 consultada marca UB12-10 (rejeição 1115) como implementação futura; este achado registra a ausência para revisão, mas não prevê o resultado de autorização. Confira modelo, versão, ambiente e data de implantação.",
         correcao:
           "Verificar o cadastro de produto (CST/cClassTrib de IBS/CBS) e o parâmetro de versão de leiaute do emissor.",
         suporte:
-          "Orientar o cliente: nota autorizada não significa nota correta — a obrigação de preencher existe mesmo sem rejeição.",
+          "Registrar separadamente a obrigação legal e o comportamento de validação da versão do autorizador; não inferir autorização ou rejeição só por este achado.",
         regra: "UB12-10",
         rejeicao: "1115",
       }),
@@ -550,27 +554,97 @@ function verificarClassificacao(doc: DocumentoAuditado): AchadoAuditoria[] {
           id: `CLASSIF-CCLASSTRIB-NAO-CATALOGADO-${item.nItem}`,
           severidade: "info",
           categoria: "classificacao",
-          titulo: `Item ${item.nItem}: cClassTrib ${cClassTrib} fora do subconjunto catalogado`,
+          titulo: `Item ${item.nItem}: cClassTrib ${cClassTrib} não consta da tabela v1.71 carregada`,
           caminho: caminhoItem(item.nItem, "IBSCBS/cClassTrib"),
           linha: ibs.linha,
           encontrado: cClassTrib,
-          esperado: "código do IT 2025.002 v1.71",
+          esperado: "código existente na tabela local IT 2025.002 v1.71",
           explicacao:
-            "O auditor cataloga os códigos de uso corrente, não os 173 da tabela. Código fora do subconjunto não é automaticamente inválido — apenas não é afirmado como válido.",
+            "O código não foi encontrado no snapshot local da versão 1.71. Pode ser código de versão posterior, erro de digitação ou informação fora da tabela consultada; este achado não decide validade jurídica.",
           correcao:
-            "Conferir o código na planilha oficial (Portal da NF-e → Documentos → Diversos).",
-          suporte: "Não afirmar ao cliente que o código é inválido sem conferir a tabela oficial.",
+            "Conferir o código e sua versão na tabela oficial do Portal da Conformidade Fácil/SVRS ou Portal NF-e.",
+          suporte:
+            "Não declarar o código inválido sem conferir a versão oficial vigente na data do fato gerador.",
           regra: null,
           rejeicao: null,
         }),
       );
-    } else if (conhecido.reducaoPercentual && !ibs.gRedUF && !ibs.gRedMun && !ibs.gRedCBS) {
+    }
+
+    if (conhecido) {
+      const modeloDocumento = (
+        {
+          "55": "NF-e",
+          "65": "NFC-e",
+          "57": "CT-e",
+          "67": "CT-e OS",
+          "NFS-e": "NFS-e",
+        } as Record<string, string>
+      )[doc.modelo ?? ""];
+      if (
+        modeloDocumento &&
+        conhecido.modelos.length > 0 &&
+        !conhecido.modelos.includes(modeloDocumento)
+      ) {
+        achados.push(
+          criarAchado({
+            id: `CLASSIF-CCLASSTRIB-MODELO-${item.nItem}`,
+            severidade: "info",
+            categoria: "classificacao",
+            titulo: `Item ${item.nItem}: cClassTrib ${cClassTrib} não lista ${modeloDocumento} como modelo habilitado`,
+            caminho: caminhoItem(item.nItem, "IBSCBS/cClassTrib"),
+            linha: ibs.linha,
+            encontrado: `${cClassTrib} em ${modeloDocumento}`,
+            esperado: conhecido.modelos.join(", "),
+            explicacao:
+              "O indicador do modelo está desabilitado no snapshot oficial da tabela consultada. O achado é informativo: confirme a versão da tabela e o modelo/leiaute específico antes de concluir incompatibilidade.",
+            correcao:
+              "Confirmar a classificação e os indicadores de modelo na tabela oficial vigente.",
+            suporte: "Não tratar este achado isolado como rejeição confirmada.",
+            regra: null,
+            rejeicao: null,
+          }),
+        );
+      }
+
+      const dataReferencia = doc.dhEmi?.slice(0, 10) ?? null;
+      const foraDaVigencia =
+        dataReferencia != null &&
+        ((conhecido.vigenciaInicio != null && dataReferencia < conhecido.vigenciaInicio) ||
+          (conhecido.vigenciaFim != null && dataReferencia >= conhecido.vigenciaFim));
+      if (foraDaVigencia) {
+        achados.push(
+          criarAchado({
+            id: `CLASSIF-CCLASSTRIB-VIGENCIA-${item.nItem}`,
+            severidade: "info",
+            categoria: "classificacao",
+            titulo: `Item ${item.nItem}: cClassTrib ${cClassTrib} fora da vigência publicada para a data`,
+            caminho: caminhoItem(item.nItem, "IBSCBS/cClassTrib"),
+            linha: ibs.linha,
+            encontrado: `${cClassTrib} em ${dataReferencia}`,
+            esperado: `${conhecido.vigenciaInicio ?? "início não informado"} até ${conhecido.vigenciaFim ?? "sem fim informado"}`,
+            explicacao:
+              "A data do documento não está no intervalo de vigência armazenado no snapshot da versão 1.71. Confirme o limite temporal na fonte oficial e o regime aplicável antes de usar como conclusão.",
+            correcao:
+              "Conferir as datas dIniVig/dFimVig e a versão da tabela aplicável ao fato gerador.",
+            suporte: "Este achado é informativo e não representa rejeição automática.",
+            regra: null,
+            rejeicao: null,
+          }),
+        );
+      }
+    }
+
+    const temReducaoCatalogada =
+      conhecido != null &&
+      (Number(conhecido.reducaoIbsPercentual) > 0 || Number(conhecido.reducaoCbsPercentual) > 0);
+    if (temReducaoCatalogada && !ibs.gRedUF && !ibs.gRedMun && !ibs.gRedCBS) {
       achados.push(
         criarAchado({
           id: `CLASSIF-SEM-GRED-${item.nItem}`,
           severidade: "risco",
           categoria: "classificacao",
-          titulo: `Item ${item.nItem}: cClassTrib de redução (${conhecido.reducaoPercentual}%) sem grupo gRed`,
+          titulo: `Item ${item.nItem}: cClassTrib de redução (IBS ${conhecido.reducaoIbsPercentual}%, CBS ${conhecido.reducaoCbsPercentual}%) sem grupo gRed`,
           caminho: caminhoItem(item.nItem, "IBSCBS/gIBSCBS"),
           linha: ibs.gLinha,
           encontrado: `cClassTrib ${cClassTrib} sem gRed`,
@@ -757,16 +831,19 @@ function verificarBase(
         diferencaCentavos: rec.diferencaBase,
         explicacao:
           familia === "nfse"
-            ? "Fórmula da NFS-e (NT 009): vBC = vServ − descIncond − ajustes − vISSQN − vPIS − vCOFINS ATÉ 2026; a partir de 2027, PIS e COFINS deixam de ser excluídos. ERP que congelou a fórmula de 2026 passa a apurar base menor que a lei — e a Sefin não rejeita por isso."
-            : "Esta é a conferência que a SEFAZ NÃO faz: a regra UB16-10 está como implementação futura e foi removida pela NT 2026.008. O autorizador só valida valor = base × alíquota; se a base foi composta errada, a nota é AUTORIZADA com imposto errado. O recálculo segue o art. 12 da LC 214/2025: produtos + frete + seguro + outras despesas + II − desconto − ICMS − PIS − COFINS − ISS.",
+            ? "Comparação de laboratório com a fórmula da NT 009 v1.01: serviço − desconto incondicional − (ajuste geral ou de imóvel) − ISSQN + ajuste de comércio exterior; até 2026 também se excluem PIS e COFINS. De 2027 a 2032, PIS/COFINS deixam de ser excluídos. A fórmula e os campos variam conforme o modelo e o ano; esta comparação não afirma rejeição da Sefin."
+            : "Comparação de laboratório com a composição de base do art. 12 da LC 214/2025 e a regra UB16-10 publicada para NF-e/NFC-e. A NT 2026.008 v1.02 lista UB16-10 entre as regras removidas; portanto este achado é uma divergência calculada pelo laboratório, não uma previsão de rejeição nem uma afirmação sobre a validação corrente do autorizador. Confira modelo, versão e vigência antes de usar como conclusão fiscal.",
         correcao:
-          rec.diferencaBase > 0n
-            ? "O ERP informou base MENOR que a lei: provável ICMS/PIS/COFINS não excluídos corretamente, ou desconto tratado como incondicional sem ser. O IBS/CBS saiu a menor."
-            : "O ERP informou base MAIOR que a lei: provável inclusão indevida de ICMS/ISS na base (o equívoco clássico — ICMS é 'por dentro' e não entra na base do IBS/CBS).",
+          familia === "nfse"
+            ? "Revise os valores de serviço, desconto incondicional, ajustes da NT 009, ISSQN e, para fatos até 2026, PIS/COFINS. Confira se o ajuste pertence ao grupo geral ou ao de locação e aplique o ano do fato gerador."
+            : rec.diferencaBase > 0n
+              ? "O ERP informou base MENOR que a composição legal: confira parcelas dedutíveis, desconto e os campos fiscais do item; o IBS/CBS pode ter sido calculado a menor."
+              : "O ERP informou base MAIOR que a composição legal: confira inclusão indevida de tributos ou desconto classificado como incondicional sem respaldo.",
         suporte:
           "Mostrar ao cliente a composição parcela a parcela da aba de recálculo e comparar com a regra fiscal do produto no ERP.",
-        regra: "UB16-10",
-        rejeicao: "1104 (prevista; regra ainda não implementada no autorizador)",
+        regra:
+          familia === "nfse" ? "NT 009, fórmula de vBC" : "LC 214/2025, art. 12; NT 2026.008 v1.02",
+        rejeicao: null,
         fonte: FONTE_LC,
         nItem: rec.nItem,
       }),
@@ -954,7 +1031,7 @@ function verificarArredondamento(itensRec: ItemRecalculado[]): AchadoAuditoria[]
           esperado: reais(t.esperadoSefaz),
           diferencaCentavos: t.diferencaSefaz,
           explicacao:
-            "Diferença de 1 centavo é o sintoma clássico de critério de arredondamento diferente: half-up × half-even (bancário) × truncamento. A SEFAZ tolera 1 centavo, então a nota passa — mas o valor apurado fica diferente do calculado pela Receita.",
+            "Diferença de 1 centavo pode indicar critério de arredondamento diferente (half-up, half-even ou truncamento). A tolerância de validação depende da regra e versão aplicável; trate como divergência de cálculo para revisão, não como previsão do resultado de autorização.",
           correcao:
             "Padronizar o arredondamento do motor fiscal com o critério da calculadora oficial.",
           suporte: "Não é rejeição; é divergência de apuração para relatar ao fiscal responsável.",
@@ -1018,9 +1095,9 @@ function resumir(achados: AchadoAuditoria[], itensRec: ItemRecalculado[]): Resum
 
   let veredito: string;
   if (erros > 0) {
-    veredito = `${erros} erro(s) que rejeitam ou invalidam a nota — corrigir antes de reenviar.`;
+    veredito = `${erros} erro(s) segundo as regras locais do laboratório — confira modelo, leiaute, versão e vigência antes de reenviar.`;
   } else if (riscos > 0) {
-    veredito = `A nota passaria no autorizador, mas há ${riscos} risco(s) de tributação errada sem rejeição.`;
+    veredito = `O laboratório encontrou ${riscos} divergência(s) para revisão fiscal; este resultado, isoladamente, não prevê autorização ou rejeição.`;
   } else if (divergencia > ZERO) {
     veredito = "Sem erro formal; divergência de apuração de pequeno valor (arredondamento).";
   } else {
@@ -1091,7 +1168,7 @@ export function analisarXml(texto: string, opcoes: OpcoesAnalise = {}): Relatori
   const ano = documento.anoEmissao ?? 2026;
   const itensRec = documento.itens.map((i) => {
     if (familia === "nfse") {
-      const b = baseNfseEsperada(i, ano);
+      const b = baseNfseEsperada(i, ano, documento.nfse);
       return recalcularItem(i, {
         ano,
         baseEspecifica: {

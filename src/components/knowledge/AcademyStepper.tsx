@@ -4,6 +4,7 @@ import { ChevronDown, GraduationCap } from "lucide-react";
 import { documentos } from "@/knowledge/documentos";
 import { camposPorDocumento } from "@/knowledge/campos";
 import { StatusBadge } from "./StatusBadge";
+import { useSimulator } from "@/blueprint/SimulatorProvider";
 
 const etapas = [
   "Aprender",
@@ -34,12 +35,14 @@ const efeitosManifestacao = [
 
 /** Faixa de academia exibida no topo de cada módulo fiscal. Conteúdo sempre didático. */
 export function AcademyStepper() {
+  const { devMode } = useSimulator();
   const path = useRouterState({ select: (s) => s.location.pathname });
   const doc =
     documentos.find((d) => d.rota === path) ??
     (path === "/" ? documentos.find((d) => d.id === "eventos") : undefined);
   const [aberto, setAberto] = useState(false);
   if (!doc) return null;
+  if (!devMode) return null;
   const campos = camposPorDocumento(doc.id);
 
   const destino = (e: (typeof etapas)[number]) => {

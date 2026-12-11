@@ -2,7 +2,7 @@
 
 API para o ERP da softwarehouse enviar um XML fiscal e receber o **laudo de auditoria** já estruturado (achados, impacto em R$, correção e ticket pronto).
 
-> **A tese em uma frase:** o autorizador da SEFAZ confere `valor = base × alíquota` (±0,01) e não valida a composição da base. Este auditor recalcula a base pela fórmula do **art. 12 da LC 214/2025** — é assim que encontra a nota **autorizada** que paga imposto errado sem nenhuma rejeição.
+> **Uso:** endpoint separado para integrar uma solicitação de análise ao serviço. O resultado é um laudo de laboratório, não transmissão, autorização ou parecer fiscal. A composição da base é uma comparação interna com regras selecionadas; a regra UB16-10 foi listada como removida na NT 2026.008 v1.02 para NF-e/NFC-e, portanto o endpoint não deve prometer que identifica documentos autorizados com erro nem prever rejeição. Confirme modelo, versão, vigência e fontes antes de usar o laudo.
 
 - Coleção pronta: [`auditoria.postman_collection.json`](./auditoria.postman_collection.json) (6 requisições, XMLs reais embutidos)
 - Código do contrato: `src/auditor/api.ts` · handler: `src/auditor/api-handler.ts` · rota: `src/routes/api.v1.auditoria.ts`
@@ -161,7 +161,7 @@ Toda resposta leva `X-Request-Id` e `X-Identidade` (nome do token). É o que lig
   "resumo": {
     "erros": 0, "riscos": 1, "alertas": 0, "infos": 2,
     "divergenciaTributaria": { "centavos": 120, "texto": "R$ 1,20" },
-    "veredito": "A nota passaria no autorizador, mas há 1 risco(s) de tributação errada sem rejeição.",
+    "veredito": "O laboratório encontrou 1 divergência(s) para revisão fiscal; este resultado, isoladamente, não prevê autorização ou rejeição.",
     "aprovada": false
   },
   "achados": [ /* ver §3 */ ],

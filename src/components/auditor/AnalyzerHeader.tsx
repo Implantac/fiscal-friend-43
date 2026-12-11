@@ -111,7 +111,7 @@ export function AnalyzerHeader({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Badge variant={origem === "simulado" ? "secondary" : "outline"}>
-        {origem === "simulado" ? "Cenário simulado" : "XML do ERP"}
+        {origem === "simulado" ? "Cenário simulado" : "XML informado"}
       </Badge>
       <Badge variant="outline">{relatorio.versaoTabelas.split("·")[0]?.trim()}</Badge>
       <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -123,14 +123,14 @@ export function AnalyzerHeader({
         />
         <Button variant="outline" size="sm" onClick={copiar}>
           {copiado ? <Check className="mr-1 h-4 w-4" /> : <Copy className="mr-1 h-4 w-4" />}
-          Resumo
+          Copiar resumo do chamado
         </Button>
         <Button
           variant="outline"
           size="sm"
           onClick={() => void copiarTexto(laudoEmTexto(relatorio), "Laudo em texto copiado.")}
         >
-          <Copy className="mr-1 h-4 w-4" /> Laudo em texto
+          <Copy className="mr-1 h-4 w-4" /> Copiar laudo
         </Button>
         <Button size="sm" onClick={() => void gerarPdf()} disabled={gerando}>
           {gerando ? (
@@ -138,10 +138,10 @@ export function AnalyzerHeader({
           ) : (
             <FileDown className="mr-1 h-4 w-4" />
           )}
-          Laudo em PDF
+          Baixar laudo PDF
         </Button>
         <Button variant="outline" size="sm" onClick={baixar}>
-          <Download className="mr-1 h-4 w-4" /> XML
+          <Download className="mr-1 h-4 w-4" /> Baixar XML analisado
         </Button>
       </div>
     </div>

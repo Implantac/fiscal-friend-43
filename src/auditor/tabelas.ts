@@ -17,10 +17,9 @@
  * O QUE ESTÁ CATALOGADO (e o que não está)
  * ============================================================================
  * - CST IBS/CBS: 18 códigos (tabela completa).
- * - cClassTrib: subconjunto de códigos ativos da versão 1.71 do Informe
- *   Técnico — os de uso corrente em auditoria. **Não é a tabela inteira**
- *   (173 códigos); a auditoria avisa quando o código não está no subconjunto,
- *   em vez de tratá-lo como inválido.
+ * - cClassTrib: snapshot completo dos 173 códigos publicados no portal SVRS
+ *   para IT 2025.002 v1.71, com redução, modelos e vigência. A referência é
+ *   versionada; um novo código publicado depois exige atualizar o snapshot.
  * - Alíquotas de referência por ano: 2026 e 2027-2028 fixadas em lei; 2029+
  *   dependem de resolução do Senado — marcadas como pendentes, de propósito.
  *
@@ -28,6 +27,8 @@
  * e Informe Técnico 2025.002 (tabelas CST/cClassTrib), versão 1.71. LC 214/2025
  * arts. 12 a 15, 343 a 348. Consulta registrada em 2026-12-08.
  */
+
+import { CCLASSTRIB_V171_DATA } from "./cclasstrib-v171";
 
 export const VERSAO_TABELAS = {
   leiaute: "NT 2025.002-RTC v1.60 (04/12/2026)",
@@ -277,270 +278,29 @@ export const CST_IBS_CBS: Record<string, CstIbsCbs> = {
 
 export interface CClassTrib {
   codigo: string;
+  /** Nome reduzido exibido no portal oficial. */
   nome: string;
+  /** Descrição ampliada do cClassTrib publicada pelo portal. */
+  nomeCompleto: string;
   /** CST ao qual o código pertence (3 primeiros dígitos). */
   cst: string;
   fundamento: string;
-  /** Redução de alíquota embutida, quando a lei fixa percentual próprio. */
+  /** Percentuais de redução publicados, mantidos por tributo separadamente. */
+  reducaoIbsPercentual: string;
+  reducaoCbsPercentual: string;
+  /** Compatibilidade para regras locais que só tratam redução uniforme. */
   reducaoPercentual?: string;
+  vigenciaInicio: string | null;
+  vigenciaFim: string | null;
+  /** Modelos listados como permitidos na tabela consultada. */
+  modelos: readonly string[];
 }
 
-/**
- * Subconjunto de cClassTrib ATIVOS da versão 1.71 (173 códigos no total).
- * Critério de inclusão: uso corrente em auditoria de venda de mercadoria e
- * serviços comuns + os códigos citados nas notas técnicas de 2026.
- *
- * Ausência nesta lista NÃO significa código inválido — significa "fora do
- * subconjunto catalogado"; a auditoria diz exatamente isso.
- */
-export const CCLASSTRIB: Record<string, CClassTrib> = {
-  "000001": {
-    codigo: "000001",
-    nome: "Situações tributadas integralmente pelo IBS e CBS",
-    cst: "000",
-    fundamento: "Regra geral da LC 214/2025, art. 4º.",
-  },
-  "000002": {
-    codigo: "000002",
-    nome: "Venda de mercadoria para ALC e ZFM com alíquota zero de CBS",
-    cst: "000",
-    fundamento: "LC 214/2025, arts. 451 e 466.",
-  },
-  "010001": {
-    codigo: "010001",
-    nome: "FGTS fora da Caixa (operações financeiras)",
-    cst: "010",
-    fundamento: "LC 214/2025, art. 212.",
-  },
-  "010002": {
-    codigo: "010002",
-    nome: "Operações do serviço financeiro",
-    cst: "010",
-    fundamento: "LC 214/2025, art. 233 (transição).",
-  },
-  "011001": {
-    codigo: "011001",
-    nome: "Operadoras de planos de saúde",
-    cst: "011",
-    fundamento: "LC 214/2025, arts. 236 a 246.",
-  },
-  "011002": {
-    codigo: "011002",
-    nome: "Planos de assistência à saúde",
-    cst: "011",
-    fundamento: "LC 214/2025, arts. 236 a 246.",
-  },
-  "011003": {
-    codigo: "011003",
-    nome: "Assistência funerária",
-    cst: "011",
-    fundamento: "LC 214/2025, arts. 236 a 246.",
-  },
-  "011004": {
-    codigo: "011004",
-    nome: "Planos de saúde animal (pet)",
-    cst: "011",
-    fundamento: "LC 214/2025, arts. 236 a 246.",
-  },
-  "011005": {
-    codigo: "011005",
-    nome: "Serviços de prognóstico e diagnóstico",
-    cst: "011",
-    fundamento: "LC 214/2025, arts. 236 a 246.",
-  },
-  "200001": {
-    codigo: "200001",
-    nome: "Cesta básica nacional — alíquota zero",
-    cst: "200",
-    reducaoPercentual: "100",
-    fundamento: "LC 214/2025, art. 125, § 1º e Anexo I (alíquota zero).",
-  },
-  "200002": {
-    codigo: "200002",
-    nome: "Alimentos destinados à alimentação humana — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, Anexo I.",
-  },
-  "200003": {
-    codigo: "200003",
-    nome: "Alimentos destinados à alimentação humana (Anexo I)",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, Anexo I.",
-  },
-  "200004": {
-    codigo: "200004",
-    nome: "Serviços de educação — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, arts. 126 a 158.",
-  },
-  "200005": {
-    codigo: "200005",
-    nome: "Serviços de saúde — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, arts. 126 a 158.",
-  },
-  "200006": {
-    codigo: "200006",
-    nome: "Dispositivos médicos (Anexo XII) — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, Anexo XII.",
-  },
-  "200007": {
-    codigo: "200007",
-    nome: "Medicamentos — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, Anexo XII.",
-  },
-  "200008": {
-    codigo: "200008",
-    nome: "Transporte público coletivo — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, arts. 126 a 158.",
-  },
-  "200009": {
-    codigo: "200009",
-    nome: "Insumos agropecuários — redução de 60%",
-    cst: "200",
-    reducaoPercentual: "60",
-    fundamento: "LC 214/2025, art. 138.",
-  },
-  "200034": {
-    codigo: "200034",
-    nome: "Regimes diferenciados — alíquota reduzida",
-    cst: "200",
-    fundamento: "LC 214/2025, arts. 126 a 158.",
-  },
-  "221001": {
-    codigo: "221001",
-    nome: "Locação, cessão onerosa ou arrendamento de imóvel",
-    cst: "221",
-    fundamento: "LC 214/2025 (alíquota fixa proporcional).",
-  },
-  "222001": {
-    codigo: "222001",
-    nome: "Transporte internacional de passageiros",
-    cst: "222",
-    fundamento: "LC 214/2025, art. 12, § 8º (base pela metade).",
-  },
-  "400001": {
-    codigo: "400001",
-    nome: "Transporte público coletivo de passageiros",
-    cst: "400",
-    fundamento: "LC 214/2025, art. 157.",
-  },
-  "400002": {
-    codigo: "400002",
-    nome: "Isenção — hipóteses do art. 157",
-    cst: "400",
-    fundamento: "LC 214/2025, art. 157.",
-  },
-  "410001": {
-    codigo: "410001",
-    nome: "Exportações de bens",
-    cst: "410",
-    fundamento: "LC 214/2025, art. 8º.",
-  },
-  "410002": {
-    codigo: "410002",
-    nome: "Exportações de serviços",
-    cst: "410",
-    fundamento: "LC 214/2025, art. 8º.",
-  },
-  "410003": {
-    codigo: "410003",
-    nome: "Amostras grátis e hipóteses assemelhadas",
-    cst: "410",
-    fundamento: "IT 2025.002 v1.71 (descrição atualizada).",
-  },
-  "410004": {
-    codigo: "410004",
-    nome: "Exportações de bens e serviços",
-    cst: "410",
-    fundamento: "LC 214/2025, art. 8º.",
-  },
-  "410999": {
-    codigo: "410999",
-    nome: "Imunidade/não incidência — hipótese residual",
-    cst: "410",
-    fundamento: "LC 214/2025, art. 9º.",
-  },
-  "510001": {
-    codigo: "510001",
-    nome: "Energia elétrica sujeita a diferimento",
-    cst: "510",
-    fundamento: "LC 214/2025, art. 28.",
-  },
-  "515001": {
-    codigo: "515001",
-    nome: "Insumos agropecuários com diferimento",
-    cst: "515",
-    fundamento: "LC 214/2025, art. 138.",
-  },
-  "550001": {
-    codigo: "550001",
-    nome: "Exportações de bens materiais (suspensão)",
-    cst: "550",
-    fundamento: "LC 214/2025.",
-  },
-  "550002": {
-    codigo: "550002",
-    nome: "Suspensão — hipóteses gerais",
-    cst: "550",
-    fundamento: "LC 214/2025.",
-  },
-  "550018": {
-    codigo: "550018",
-    nome: "Suspensão com tributação regular (gTribRegular)",
-    cst: "550",
-    fundamento: "IT 2025.002 (exemplo oficial de gTribRegular).",
-  },
-  "620001": {
-    codigo: "620001",
-    nome: "Tributação monofásica sobre combustíveis",
-    cst: "620",
-    fundamento: "LC 214/2025, arts. 172 a 180.",
-  },
-  "620002": {
-    codigo: "620002",
-    nome: "Tributação monofásica — outros combustíveis",
-    cst: "620",
-    fundamento: "LC 214/2025, arts. 172 a 180.",
-  },
-  "800001": {
-    codigo: "800001",
-    nome: "Fusão, cisão ou incorporação",
-    cst: "800",
-    fundamento: "LC 214/2025.",
-  },
-  "810001": {
-    codigo: "810001",
-    nome: "Ajuste de IBS na ZFM",
-    cst: "810",
-    fundamento: "LC 214/2025, arts. 451 e 466.",
-  },
-  "811001": { codigo: "811001", nome: "Ajustes de IBS", cst: "811", fundamento: "LC 214/2025." },
-  "820001": {
-    codigo: "820001",
-    nome: "Tributação em documento específico",
-    cst: "820",
-    fundamento: "LC 214/2025.",
-  },
-  "830001": {
-    codigo: "830001",
-    nome: "Exclusão de base de cálculo",
-    cst: "830",
-    fundamento: "LC 214/2025.",
-  },
-};
+/** Snapshot completo, recebido da consulta oficial SVRS/Conformidade Fácil. */
+export const CCLASSTRIB: Record<string, CClassTrib> = Object.fromEntries(
+  CCLASSTRIB_V171_DATA.map((registro) => [registro.codigo, registro]),
+) as Record<string, CClassTrib>;
 
-/** CST ao qual um cClassTrib pertence — os 3 primeiros dígitos. */
 export function cstDoCclasstrib(codigo: string): string | null {
   if (!/^\d{6}$/.test(codigo)) return null;
   return codigo.slice(0, 3);

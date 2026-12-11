@@ -13,13 +13,11 @@
  * para explicar ao cliente de onde veio a divergência.
  */
 
-import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
-  CheckCircle2,
   FileStack,
-  FileText,
   FlaskConical,
   Info,
   OctagonAlert,
@@ -36,6 +34,7 @@ import { PainelDiagnostico } from "@/components/auditor/PainelDiagnostico";
 import { LoteAuditoria } from "@/components/auditor/LoteAuditoria";
 import {
   casoDeRelatorio,
+  limparCasos,
   registrarCaso,
   verificarRecorrencia,
   type RecorrenciaCaso,
@@ -52,19 +51,22 @@ import type { AchadoAuditoria, RelatorioAuditoria, SeveridadeAchado } from "@/au
 import { formatar } from "@/lib/money";
 
 export const Route = createFileRoute("/auditor")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    aba: search["aba"] === "lote" || search["aba"] === "simular" ? search["aba"] : undefined,
+  }),
   head: () => ({
     meta: [
-      { title: "Auditor de XML fiscal — suporte tributário IBS/CBS" },
+      { title: "Conferir XML fiscal — Fiscal Friend" },
       {
         name: "description",
         content:
-          "Cole o XML da NF-e ou NFC-e e receba a auditoria tributária: CST × cClassTrib, alíquotas vigentes, valor × base e a composição da base do IBS/CBS que a SEFAZ não confere.",
+          "Confira XMLs fiscais por regras e tabelas locais, consulte valores, classificação e totalização e prepare um diagnóstico auxiliar para o suporte.",
       },
-      { property: "og:title", content: "Auditor de XML fiscal — suporte tributário IBS/CBS" },
+      { property: "og:title", content: "Conferir XML fiscal — Fiscal Friend" },
       {
         property: "og:description",
         content:
-          "A auditoria encontra o erro de base que o autorizador aceita: nota autorizada com imposto errado.",
+          "Análise auxiliar de XML fiscal; confira versão, vigência e fontes oficiais antes de concluir.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -90,7 +92,26 @@ function AuditorPage() {
   const [selecionado, setSelecionado] = useState<AchadoAuditoria | null>(null);
   const [origem, setOrigem] = useState<"colado" | "simulado">("colado");
   const [recorrencia, setRecorrencia] = useState<RecorrenciaCaso | null>(null);
-  const [aba, setAba] = useState<"xml" | "lote" | "simular">("xml");
+  const resultadoRef = useRef<HTMLDivElement>(null);
+  const { aba: abaBusca } = Route.useSearch();
+  const aba = abaBusca ?? "xml";
+  const navigate = useNavigate({ from: "/auditor" });
+
+  const selecionarAba = (valor: string) => {
+    if (valor !== "xml" && valor !== "lote" && valor !== "simular") return;
+    void navigate({
+      search: (anterior) => ({
+        ...anterior,
+        aba: valor === "xml" ? undefined : valor,
+      }),
+    });
+  };
+
+  useEffect(() => {
+    if (relatorio) {
+      resultadoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [relatorio]);
 
   const analisar = (xml: string, de: "colado" | "simulado" = "colado") => {
     if (!xml.trim()) {
@@ -120,12 +141,17 @@ function AuditorPage() {
   const carregarArquivo = async (f: File | undefined) => {
     if (!f) return;
     if (f.size > 4_000_000) {
-      toast.error("Arquivo grande demais (máx. 4 MB).");
+      toast.error("O arquivo excede o limite de 4 MB.");
       return;
     }
-    const xml = await f.text();
-    setTexto(xml);
-    analisar(xml);
+    try {
+      const xml = await f.text();
+      setTexto(xml);
+      analisar(xml);
+    } catch {
+      setErro({ mensagem: "Não foi possível ler este arquivo neste navegador.", linha: null });
+      setRelatorio(null);
+    }
   };
 
   const carregarAmostra = (id: string) => {
@@ -139,30 +165,44 @@ function AuditorPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        titulo="Auditor de XML fiscal"
-        descricao="Carregue o XML gerado pelo ERP (NF-e 55, NFC-e 65, CT-e 57/67 ou NFS-e). A auditoria recalcula a base do IBS/CBS pela fórmula legal — a conferência que o autorizador não faz — além de CST × cClassTrib, alíquotas vigentes e totalização. Detecta o modelo automaticamente."
+        titulo="Conferir XML fiscal"
+        descricao="Carregue um XML para revisar cálculos, classificação e totalização usando as regras e tabelas locais. Atende NF-e, NFC-e, CT-e, CT-e OS e NFS-e; o resultado é auxiliar e não determina autorização ou rejeição."
       />
 
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        <Badge variant="outline">ANÁLISE LOCAL NO NAVEGADOR</Badge>
-        <span>O XML não é enviado a nenhum servidor.</span>
+      <div className="flex flex-col gap-3 rounded-md border bg-muted/30 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-semibold">Privacidade e histórico local</p>
+          <p className="mt-1 max-w-3xl text-muted-foreground">
+            A análise acontece neste navegador; o XML completo não é enviado nem guardado. Para
+            detectar casos repetidos, este navegador guarda até 200 resumos com nome/CNPJ do
+            emitente, chave, modelo e achados.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0"
+          onClick={() => {
+            limparCasos();
+            setRecorrencia(null);
+            toast.success("Histórico local de recorrências apagado.");
+          }}
+        >
+          Apagar histórico local
+        </Button>
       </div>
 
-      <Tabs
-        value={aba}
-        onValueChange={(v) => setAba(v as typeof aba)}
-        className="min-w-0 space-y-4"
-      >
+      <Tabs value={aba} onValueChange={selecionarAba} className="min-w-0 space-y-4">
         <div className="w-full min-w-0 overflow-x-auto overscroll-x-contain">
           <TabsList className="w-max justify-start">
             <TabsTrigger value="xml">
-              <Upload className="mr-1 h-4 w-4" /> Enviar XML do ERP
+              <Upload className="mr-1 h-4 w-4" /> Conferir 1 XML
             </TabsTrigger>
             <TabsTrigger value="lote">
-              <FileStack className="mr-1 h-4 w-4" /> Lote de XMLs
+              <FileStack className="mr-1 h-4 w-4" /> Conferir vários XMLs
             </TabsTrigger>
             <TabsTrigger value="simular">
-              <FlaskConical className="mr-1 h-4 w-4" /> Simular e gerar XML
+              <FlaskConical className="mr-1 h-4 w-4" /> Criar cenário de teste
             </TabsTrigger>
           </TabsList>
         </div>
@@ -175,52 +215,89 @@ function AuditorPage() {
                   <input
                     type="file"
                     accept=".xml,application/xml,text/xml"
-                    className="hidden"
-                    onChange={(e) => void carregarArquivo(e.target.files?.[0])}
+                    className="peer sr-only"
+                    aria-label="Escolher arquivo XML para conferir"
+                    onChange={(e) => {
+                      const arquivo = e.currentTarget.files?.[0];
+                      e.currentTarget.value = "";
+                      void carregarArquivo(arquivo);
+                    }}
                   />
-                  <span className="inline-flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-xs hover:bg-accent">
-                    <Upload className="h-4 w-4" /> Carregar arquivo .xml
+                  <span className="inline-flex h-10 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm font-medium shadow-xs hover:bg-accent peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                    <Upload className="h-4 w-4" /> Escolher arquivo XML
                   </span>
                 </label>
-                <span className="text-xs text-muted-foreground">ou cole o conteúdo abaixo</span>
+                <span className="text-xs text-muted-foreground">ou cole o XML abaixo</span>
               </div>
+              <label htmlFor="xml-fiscal" className="block text-sm font-medium">
+                Conteúdo do XML
+              </label>
               <Textarea
+                id="xml-fiscal"
                 value={texto}
                 onChange={(e) => setTexto(e.target.value)}
-                placeholder="<?xml version=... <nfeProc> ..."
+                placeholder="Cole aqui o XML completo. Se não tiver um arquivo, use uma amostra fictícia abaixo."
                 className="min-h-40 font-mono text-xs"
                 spellCheck={false}
               />
               <div className="flex flex-wrap items-center gap-2">
                 <Button onClick={() => analisar(texto)} disabled={!texto.trim()}>
-                  <Play className="mr-1 h-4 w-4" /> Auditar XML
+                  <Play className="mr-1 h-4 w-4" /> Conferir este XML
                 </Button>
-                <span className="text-xs text-muted-foreground">ou use uma amostra:</span>
-                {AMOSTRAS.map((a) => (
-                  <Button
-                    key={a.id}
-                    variant="outline"
-                    size="sm"
-                    onClick={() => carregarAmostra(a.id)}
-                    title={a.descricao}
-                  >
-                    {a.nome}
-                  </Button>
-                ))}
-                {Object.entries(AMOSTRAS_TRANSPORTE).map(([id, a]) => (
-                  <Button
-                    key={id}
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setTexto(a.xml);
-                      analisar(a.xml);
-                    }}
-                  >
-                    {a.nome}
-                  </Button>
-                ))}
+                <span className="text-xs text-muted-foreground">
+                  Sem XML para testar? Comece com um exemplo:
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => carregarAmostra("base-com-icms")}
+                >
+                  Exemplo com diferença
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => carregarAmostra("correta")}>
+                  Exemplo de referência
+                </Button>
               </div>
+              <details className="rounded-md border px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Outros exemplos fiscais ({AMOSTRAS.length - 2})
+                </summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {AMOSTRAS.filter((a) => a.id !== "base-com-icms" && a.id !== "correta").map(
+                    (a) => (
+                      <Button
+                        key={a.id}
+                        variant="outline"
+                        size="sm"
+                        title={a.descricao}
+                        onClick={() => carregarAmostra(a.id)}
+                      >
+                        {a.nome}
+                      </Button>
+                    ),
+                  )}
+                </div>
+              </details>
+              <details className="rounded-md border px-3 py-2">
+                <summary className="cursor-pointer text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  Exemplos de transporte e serviços ({Object.keys(AMOSTRAS_TRANSPORTE).length})
+                </summary>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {Object.entries(AMOSTRAS_TRANSPORTE).map(([id, a]) => (
+                    <Button
+                      key={id}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setTexto(a.xml);
+                        analisar(a.xml);
+                      }}
+                    >
+                      {a.nome}
+                    </Button>
+                  ))}
+                </div>
+              </details>
             </CardContent>
           </Card>
         </TabsContent>
@@ -230,7 +307,7 @@ function AuditorPage() {
             onAbrirDocumento={(xml) => {
               setTexto(xml);
               analisar(xml);
-              setAba("xml");
+              selecionarAba("xml");
             }}
           />
         </TabsContent>
@@ -261,14 +338,22 @@ function AuditorPage() {
       )}
 
       {relatorio && (
-        <Resultado
-          relatorio={relatorio}
-          selecionado={selecionado}
-          onSelecionar={setSelecionado}
-          origem={origem}
-          xml={texto}
-          recorrencia={recorrencia}
-        />
+        <div
+          ref={resultadoRef}
+          role="region"
+          aria-label="Resultado da conferência do XML"
+          tabIndex={-1}
+          className="scroll-mt-4 outline-none"
+        >
+          <Resultado
+            relatorio={relatorio}
+            selecionado={selecionado}
+            onSelecionar={setSelecionado}
+            origem={origem}
+            xml={texto}
+            recorrencia={recorrencia}
+          />
+        </div>
       )}
 
       <style>{`
@@ -305,13 +390,11 @@ function Resultado({
   const vereditoIcone = useMemo(() => {
     if (erros > 0) return <OctagonAlert className="h-5 w-5 text-destructive" />;
     if (resumo.riscos > 0) return <AlertTriangle className="h-5 w-5 text-amber-600" />;
-    return <CheckCircle2 className="h-5 w-5 text-emerald-600" />;
+    return <Info className="h-5 w-5 text-sky-700" />;
   }, [erros, resumo.riscos]);
 
   return (
     <div className="space-y-4">
-      <AnalyzerHeader relatorio={relatorio} origem={origem} xml={xml} />
-
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 pt-6">
           {vereditoIcone}
@@ -337,6 +420,11 @@ function Resultado({
               </Badge>
             )}
           </div>
+          <p className="basis-full border-t pt-3 text-xs text-muted-foreground">
+            Este resumo reflete apenas as verificações e tabelas locais da versão indicada no laudo.
+            Não confirma autorização nem rejeição; valide o leiaute, a vigência e a fonte oficial
+            aplicáveis ao documento.
+          </p>
         </CardContent>
       </Card>
 
@@ -404,23 +492,31 @@ function Resultado({
         <div className="min-w-0 space-y-4">
           {selecionado && <DetalheAchado achado={selecionado} />}
           {selecionado?.nItem != null && (
-            <DecomposicaoBase
-              item={relatorio.itens.find((i) => i.nItem === selecionado.nItem) ?? null}
-            />
+            <details className="space-y-2">
+              <summary className="cursor-pointer rounded-md border bg-surface px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Ver memória de cálculo do item {selecionado.nItem}
+              </summary>
+              <DecomposicaoBase
+                item={relatorio.itens.find((i) => i.nItem === selecionado.nItem) ?? null}
+              />
+            </details>
           )}
           {selecionado?.nItem == null && relatorio.itens[0] && (
-            <DecomposicaoBase item={relatorio.itens[0]} />
+            <details className="space-y-2">
+              <summary className="cursor-pointer rounded-md border bg-surface px-3 py-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                Ver memória de cálculo do primeiro item
+              </summary>
+              <DecomposicaoBase item={relatorio.itens[0]} />
+            </details>
           )}
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <FileText className="h-4 w-4" /> Contexto do documento
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+      <details className="rounded-lg border bg-surface">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Ver dados do documento e versões usadas
+        </summary>
+        <div className="border-t p-4">
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-4">
             <Campo rotulo="Chave" valor={doc.chave ?? "—"} mono />
             <Campo rotulo="Emitente" valor={doc.emit.nome ?? "—"} />
@@ -448,8 +544,20 @@ function Resultado({
             Tabelas usadas: {relatorio.versaoTabelas}. Emitente fictício de amostra quando o
             documento é de demonstração.
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </details>
+
+      <section aria-labelledby="acoes-laudo" className="space-y-2 rounded-lg border bg-surface p-4">
+        <div>
+          <h3 id="acoes-laudo" className="text-sm font-semibold">
+            Preparar informação para o chamado
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            Copie um resumo, gere um laudo ou baixe o XML analisado.
+          </p>
+        </div>
+        <AnalyzerHeader relatorio={relatorio} origem={origem} xml={xml} />
+      </section>
     </div>
   );
 }
@@ -501,9 +609,20 @@ function DetalheAchado({ achado }: { achado: AchadoAuditoria }) {
           </div>
         </div>
 
-        <Secao titulo="Por que é erro" texto={achado.explicacao} />
-        <Secao titulo="Como corrigir" texto={achado.correcao} />
-        <Secao titulo="O que responder ao cliente" texto={achado.suporte} />
+        <Secao
+          titulo={achado.severidade === "erro" ? "Por que é erro" : "Por que revisar"}
+          texto={achado.explicacao}
+        />
+        <Secao
+          titulo={achado.severidade === "erro" ? "Como corrigir" : "O que conferir"}
+          texto={achado.correcao}
+        />
+        <Secao
+          titulo={
+            achado.severidade === "erro" ? "O que responder ao cliente" : "Nota para o atendimento"
+          }
+          texto={achado.suporte}
+        />
 
         <p className="text-[11px] text-muted-foreground">Fonte: {achado.fonte}</p>
       </CardContent>

@@ -30,11 +30,11 @@ import {
 import { formatar } from "@/lib/money";
 
 const DEFEITOS: { valor: DadosSimulacao["defeito"]; rotulo: string }[] = [
-  { valor: "correto", rotulo: "Nenhum — nota correta" },
-  { valor: "base-com-icms", rotulo: "ICMS dentro da base do IBS/CBS" },
-  { valor: "cst-incompativel", rotulo: "CST 000 + cClassTrib 200034 (rej. 1024)" },
-  { valor: "arredondamento", rotulo: "vCBS 1 centavo abaixo" },
-  { valor: "sem-grupo", rotulo: "Sem grupo IBSCBS" },
+  { valor: "correto", rotulo: "Sem divergências conhecidas" },
+  { valor: "base-com-icms", rotulo: "Diferença na base do IBS/CBS" },
+  { valor: "cst-incompativel", rotulo: "Possível incompatibilidade de classificação" },
+  { valor: "arredondamento", rotulo: "Diferença de arredondamento (1 centavo)" },
+  { valor: "sem-grupo", rotulo: "Grupo IBS/CBS ausente" },
 ];
 
 const UFS = [
@@ -90,8 +90,8 @@ export function SimuladorNota({ onGerado }: { onGerado: (xml: string) => void })
           <FlaskConical className="h-4 w-4" /> Simular nota e auditar
         </CardTitle>
         <CardDescription>
-          Monte o cenário para gerar um XML de simulação (sem valor fiscal) e auditar o resultado.
-          Use o seletor de defeito para reproduzir o erro relatado pelo cliente.
+          Crie um XML fictício para praticar. Escolha uma situação de exemplo e confira quais
+          verificações locais a identificam; o resultado não prevê autorização nem rejeição.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

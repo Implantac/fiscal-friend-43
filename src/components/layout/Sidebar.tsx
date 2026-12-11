@@ -1,6 +1,7 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
+  ChevronDown,
   Inbox,
   FileSearch,
   ShieldCheck,
@@ -27,43 +28,48 @@ import {
   Gauge,
   Rocket,
   FolderOpen,
-  Calculator as CalculatorIcon,
 } from "lucide-react";
 import { useSimulator } from "@/blueprint/SimulatorProvider";
 
 const secoes = [
   {
-    titulo: "Módulos fiscais",
+    titulo: "Resolver um problema",
     itens: [
-      { to: "/", label: "Manifestação", desc: "Notas recebidas", icon: Inbox },
       {
-        to: "/cobertura",
-        label: "Cobertura",
-        desc: "O que cada modelo faz de verdade",
-        icon: Grid3x3,
+        to: "/auditor",
+        label: "Conferir um XML",
+        desc: "Ver cálculos, classificação e totais",
+        icon: FileSearch,
       },
+      {
+        to: "/cstat",
+        label: "Entender uma rejeição",
+        desc: "Pesquisar código e passos de suporte",
+        icon: ShieldAlert,
+      },
+      {
+        to: "/conferir-xml",
+        label: "Verificar estrutura da NF-e",
+        desc: "Conferência estrutural do XML",
+        icon: FileText,
+      },
+    ],
+  },
+  {
+    titulo: "Área de trabalho",
+    itens: [
+      { to: "/", label: "Notas recebidas", desc: "Praticar manifestação", icon: Inbox },
       {
         to: "/documentos",
         label: "Documentos",
-        desc: "Ciclo de vida real",
+        desc: "Consultar o ciclo de vida",
         icon: FolderOpen,
       },
     ],
   },
   {
-    titulo: "Conhecimento",
-    itens: [
-      { to: "/comece-aqui", label: "Comece aqui", desc: "Trilha de 7 dias", icon: Rocket },
-      { to: "/matriz", label: "Matriz fiscal", desc: "Cenário → regras", icon: Grid3x3 },
-      { to: "/mapa", label: "Mapa fiscal", desc: "Do documento aos eventos", icon: Map },
-      { to: "/conhecimento", label: "Base fiscal", desc: "Campos, regras, XML", icon: BookOpen },
-      { to: "/cenarios", label: "Cenários", desc: "Operação passo a passo", icon: RouteIcon },
-      { to: "/reforma", label: "Reforma", desc: "IBS, CBS e IS", icon: Scale },
-      { to: "/fontes", label: "Fontes", desc: "Manuais e legislação", icon: Library },
-    ],
-  },
-  {
-    titulo: "Simuladores",
+    titulo: "Simuladores de documentos",
+    colapsavel: true,
     itens: [
       { to: "/nfe", label: "NF-e 55", desc: "Produtos", icon: FileText },
       { to: "/nfce", label: "NFC-e 65", desc: "Varejo / PDV", icon: ShoppingCart },
@@ -72,24 +78,36 @@ const secoes = [
       { to: "/cte-os", label: "CT-e OS 67", desc: "Pessoas e valores", icon: Bus },
       { to: "/mdfe", label: "MDF-e 58", desc: "Manifesto", icon: ClipboardList },
     ],
-    /** Só aparece com o Modo Desenvolvedor ligado. */
-    somenteDev: true,
   },
   {
-    titulo: "Suporte",
+    titulo: "Aprender e consultar",
+    colapsavel: true,
     itens: [
-      { to: "/cstat", label: "Rejeições", desc: "Causa e correção", icon: ShieldAlert },
+      {
+        to: "/comece-aqui",
+        label: "Comece aqui",
+        desc: "Orientação para iniciantes",
+        icon: Rocket,
+      },
+      { to: "/cobertura", label: "Cobertura", desc: "O que o laboratório faz", icon: Grid3x3 },
+      { to: "/matriz", label: "Matriz fiscal", desc: "Cenário → regras", icon: Grid3x3 },
+      { to: "/mapa", label: "Mapa fiscal", desc: "Do documento aos eventos", icon: Map },
+      { to: "/conhecimento", label: "Base fiscal", desc: "Campos, regras e XML", icon: BookOpen },
+      { to: "/cenarios", label: "Cenários", desc: "Operação passo a passo", icon: RouteIcon },
+      { to: "/reforma", label: "Reforma", desc: "IBS, CBS e IS", icon: Scale },
+      { to: "/fontes", label: "Fontes", desc: "Manuais e legislação", icon: Library },
+      { to: "/academia", label: "Academia", desc: "Trilhas e desafios", icon: GraduationCap },
+    ],
+  },
+  {
+    titulo: "Ajuda e diagnóstico",
+    colapsavel: true,
+    itens: [
       {
         to: "/conferir-xml",
-        label: "Conferir XML",
+        label: "Conferir XML legado",
         desc: "Carregar NF-e com erro",
         icon: FileSearch,
-      },
-      {
-        to: "/auditor",
-        label: "Auditor IBS/CBS",
-        desc: "Recalcula base e tributos",
-        icon: CalculatorIcon,
       },
       {
         to: "/diagnostico-ia",
@@ -101,6 +119,7 @@ const secoes = [
   },
   {
     titulo: "Engenharia",
+    colapsavel: true,
     itens: [
       { to: "/debugger", label: "Debugger", desc: "Regras e diagnóstico", icon: Bug },
       { to: "/xml-lab", label: "XML Lab", desc: "Tag → campo → regra", icon: Code2 },
@@ -111,19 +130,13 @@ const secoes = [
       { to: "/governanca", label: "Governança", desc: "Revisão e base oficial", icon: ShieldCheck },
       { to: "/math-lab", label: "Cálculos", desc: "Fórmula e resultado", icon: Calculator },
     ],
-    /** Só aparece com o Modo Desenvolvedor ligado. */
     somenteDev: true,
-  },
-  {
-    titulo: "Aprendizado",
-    itens: [
-      { to: "/academia", label: "Academia", desc: "Trilhas e desafios", icon: GraduationCap },
-    ],
   },
 ] as const;
 
 function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
   const { devMode } = useSimulator();
+  const path = useRouterState({ select: (state) => state.location.pathname });
   const visiveis = secoes.filter((s) => devMode || !("somenteDev" in s && s.somenteDev));
 
   return (
@@ -134,11 +147,8 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <div className="flex-1 space-y-4 px-2 pb-6">
-        {visiveis.map((s) => (
-          <div key={s.titulo}>
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-nav-muted">
-              {s.titulo}
-            </p>
+        {visiveis.map((s) => {
+          const links = (
             <ul className="space-y-0.5">
               {s.itens.map((m) => (
                 <li key={m.to}>
@@ -157,12 +167,42 @@ function NavigationLinks({ onNavigate }: { onNavigate?: () => void }) {
                 </li>
               ))}
             </ul>
-          </div>
-        ))}
+          );
+
+          return (
+            <section key={s.titulo}>
+              {"colapsavel" in s && s.colapsavel ? (
+                <details
+                  className="group rounded-md"
+                  open={s.itens.some((item) => item.to === path)}
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-md px-3 py-2 text-[10px] font-semibold uppercase tracking-wider text-nav-muted hover:bg-nav-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                    <span>{s.titulo}</span>
+                    <span className="flex items-center gap-1 text-[10px] opacity-70">
+                      {s.itens.length}
+                      <ChevronDown
+                        className="size-3 transition-transform group-open:rotate-180"
+                        aria-hidden
+                      />
+                    </span>
+                  </summary>
+                  <div className="pt-1">{links}</div>
+                </details>
+              ) : (
+                <>
+                  <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-nav-muted">
+                    {s.titulo}
+                  </p>
+                  {links}
+                </>
+              )}
+            </section>
+          );
+        })}
 
         {devMode ? null : (
           <p className="px-3 pt-2 text-[11px] leading-relaxed text-nav-muted">
-            Simuladores e ferramentas de engenharia aparecem com o Modo Desenvolvedor ativado.
+            O modo técnico libera ferramentas de diagnóstico e detalhes de engenharia.
           </p>
         )}
       </div>

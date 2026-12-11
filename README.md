@@ -80,15 +80,15 @@ Detalhes: [`docs/banco-de-dados.md`](docs/banco-de-dados.md) e
 
 ## Módulos
 
-| # | Módulo | Rota |
-|---|--------|------|
-| 1 | Central de Manifestação de Notas | `/` |
-| 2 | NF-e de Produtos — modelo 55 | `/nfe` |
-| 3 | PDV NFC-e — modelo 65 | `/nfce` |
-| 4 | NFS-e (fluxo PlugNotas) | `/nfse` |
-| 5 | CT-e de carga — modelo 57 | `/cte` |
-| 6 | CT-e OS — modelo 67 | `/cte-os` |
-| 7 | MDF-e — modelo 58 | `/mdfe` |
+| #   | Módulo                                              | Rota      |
+| --- | --------------------------------------------------- | --------- |
+| 1   | Central de suporte fiscal + prática de manifestação | `/`       |
+| 2   | NF-e de Produtos — modelo 55                        | `/nfe`    |
+| 3   | PDV NFC-e — modelo 65                               | `/nfce`   |
+| 4   | NFS-e (fluxo PlugNotas)                             | `/nfse`   |
+| 5   | CT-e de carga — modelo 57                           | `/cte`    |
+| 6   | CT-e OS — modelo 67                                 | `/cte-os` |
+| 7   | MDF-e — modelo 58                                   | `/mdfe`   |
 
 ## Auditor de XML (2026-12-08) — o produto de suporte
 

@@ -55,8 +55,8 @@ function CStatCenter() {
   return (
     <div className="space-y-5">
       <PageHeader
-        titulo="Central de rejeições"
-        descricao="As famílias abaixo descrevem situações de recusa. Nenhum código oficial foi inventado: enquanto o número não for conferido em manual, a entrada fica como pendente de validação."
+        titulo="Pesquisar rejeições"
+        descricao="Pesquise pelo código ou por palavras da mensagem. Confira a fonte e o status da informação antes de orientar a correção do ERP."
       />
 
       <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
@@ -68,7 +68,8 @@ function CStatCenter() {
             <Input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Código, descrição, documento ou campo"
+              aria-label="Pesquisar rejeição por código ou mensagem"
+              placeholder="Ex.: 539, total, emitente…"
             />
             <ul className="divide-y rounded-md border">
               {lista.map((c) => (

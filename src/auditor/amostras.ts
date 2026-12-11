@@ -5,12 +5,12 @@
  * para que a auditoria possa ser verificada à mão:
  *
  *   correta          — base composta pela lei, valores e totais fechando.
- *   base_com_icms    — o clássico: ICMS "por dentro" entrou na base do IBS/CBS.
- *                      A SEFAZ autoriza (UB16-10 não existe no autorizador),
- *                      mas o imposto sai errado. É o achado que dá sentido ao produto.
- *   cst_incompativel — CST 000 com cClassTrib de alíquota reduzida (rejeição 1024).
- *   arredondamento   — vCBS 1 centavo abaixo de base × alíquota.
- *   sem_grupo        — nota de 2026 sem o grupo IBSCBS (omissão legal sem rejeição).
+ *   base_com_icms    — demonstra uma diferença de composição na base IBS/CBS.
+ *   cst_incompativel — demonstra incompatibilidade entre CST e cClassTrib.
+ *   arredondamento   — demonstra uma diferença de arredondamento de 1 centavo.
+ *   sem_grupo        — demonstra a ausência do grupo IBSCBS em um cenário de teste.
+ *
+ * Os cenários são exemplos locais do laboratório; não preveem autorização ou rejeição.
  *
  * Os CNPJs e a chave são fictícios. Nada aqui é documento fiscal real.
  */
@@ -307,21 +307,21 @@ export interface Amostra {
 export const AMOSTRAS: Amostra[] = [
   {
     id: "correta",
-    nome: "Nota correta (2026)",
-    descricao: "Base composta pela lei, valores e totais fechando. Serve de referência.",
+    nome: "Exemplo de referência",
+    descricao: "Cenário fictício sem divergências nas verificações disponíveis nesta versão.",
     gerar: amostraCorreta,
   },
   {
     id: "base-com-icms",
-    nome: "ICMS dentro da base (autorizada pela SEFAZ)",
+    nome: "Diferença na base IBS/CBS",
     descricao:
-      "O ERP não excluiu o ICMS da base do IBS/CBS. A nota passa no autorizador — e é justamente por isso que precisa de auditoria.",
+      "Cenário fictício em que a composição da base requer revisão. O resultado é auxiliar e não prevê a decisão do autorizador.",
     gerar: amostraBaseComIcms,
   },
   {
     id: "cst-incompativel",
-    nome: "CST × cClassTrib incompatível",
-    descricao: "CST 000 com cClassTrib de alíquota reduzida — rejeição 1024.",
+    nome: "Classificação a revisar",
+    descricao: "Cenário fictício com possível incompatibilidade entre o CST e o código cClassTrib.",
     gerar: amostraCstIncompativel,
   },
   {
@@ -332,8 +332,9 @@ export const AMOSTRAS: Amostra[] = [
   },
   {
     id: "sem-grupo",
-    nome: "Sem grupo IBSCBS em 2026",
-    descricao: "Omissão de campo exigido pela LC 214/2025 sem rejeição (UB12-10 futura).",
+    nome: "Grupo IBS/CBS ausente",
+    descricao:
+      "Cenário fictício com grupo tributário IBS/CBS ausente; confira leiaute e vigência aplicáveis.",
     gerar: amostraSemGrupo,
   },
 ];

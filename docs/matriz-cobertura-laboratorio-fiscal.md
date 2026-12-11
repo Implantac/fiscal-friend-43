@@ -1,0 +1,67 @@
+# Matriz de cobertura — laboratório fiscal IBS/CBS
+
+**Recorte revisto em:** 08/12/2026  
+**Uso previsto:** apoio à equipe de suporte para reproduzir e explicar divergências de cálculo.  
+**Não é:** emissor/autorizador, validador XSD, parecer fiscal ou garantia do resultado de uma SEFAZ/Sefin.
+
+## 1. Cobertura funcional e limites demonstrados no código
+
+| Área                               | Implementação e evidência                                                                                 | Cobertura atual                                                                                                                                          | Lacuna/limite a considerar                                                                                                                                                                                                               |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| NF-e/NFC-e (55/65)                 | Extração em `analisar.ts`; recomposição em `motor.ts`; testes `auditor.test.ts`                           | Base aritmética por item, alíquota/cálculo, classificação CST × prefixo cClassTrib, algumas totalizações e exceção PIS/COFINS-ST com indicadores de soma | A matriz não representa o leiaute integral, XSD, regras condicionais completas, rateios nem todas as exceções de composição. O catálogo cClassTrib é snapshot v1.71; código de versão posterior não equivale automaticamente a inválido. |
+| CT-e (57)                          | `extracao-cte-nfse.ts`; `amostras-transporte.test.ts`, `expansao.test.ts`                                 | Um cenário sintético com serviço de R$ 1.000,00, ICMS de R$ 120,00 e base de referência de R$ 880,00                                                     | Há pouca variedade de documentos e não há prova equivalente para CT-e OS (67), CT-e complementar, anulação/substituição ou todos os CSTs. Não usar um caso para generalizar a todo CT-e.                                                 |
+| NFS-e/DPS nacional                 | Extração e regras em `extracao-cte-nfse.ts` e `regras-nfse.ts`; `regras-nfse.test.ts`, `expansao.test.ts` | Campos selecionados da NT 009, classificação/presença, fórmula por ano e ajustes agregados de base cobertos pelos testes sintéticos                      | Não valida XSD nem variações municipais; não cobre integralmente todas as regras, locais, regimes ou eventos. O cálculo fiscal da Sefin não é replicado por completo.                                                                    |
+| XML/parser                         | `parser.ts`; testes em `auditor.test.ts`                                                                  | Leitura própria, linha dos elementos e recusa de DOCTYPE                                                                                                 | Não equivale a validação de schema nem prova de aceitação por autorizador.                                                                                                                                                               |
+| Códigos cClassTrib                 | `cclasstrib-v171.ts`, `tabelas.ts`                                                                        | Snapshot dos 173 códigos v1.71; prefixo CST, reduções IBS/CBS, vigência e indicadores dos modelos extraídos                                              | É fotografia de versão, não enquadramento fiscal. Código posterior ao snapshot pode gerar achado informativo; confirme a publicação oficial vigente e as condições da operação.                                                          |
+| Alíquotas                          | `ALIQUOTAS_POR_ANO` em `tabelas.ts`                                                                       | 2026 e IBS 2027–2028 codificados; CBS posterior fica sem valor fixo no código                                                                            | Não decide alíquota de referência nem regime/benefício da operação. Revisar imediatamente quando houver nova publicação oficial.                                                                                                         |
+| Autorização, armazenamento e envio | Nenhuma rotina usada pelo laboratório para transmitir XML                                                 | Fora do laboratório                                                                                                                                      | O lote é processado no navegador; esta revisão não adicionou envio de XML ao servidor nem emissão real.                                                                                                                                  |
+
+## 2. Casos de referência aritmética independentes
+
+Os valores abaixo são _fixtures de laboratório_, não notas reais nem decisões administrativas. Os resultados esperados são calculados à mão, em centavos, a partir das parcelas declaradas; os testes não chamam o próprio motor para produzir o valor esperado.
+
+| Caso                           | Entradas e cálculo independente                                                                                                                 | Resultado esperado                                                        | Teste/fixture                                                                       |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| NF-e, composição de base       | R$ 1.000,00 + frete R$ 50,00 + seguro R$ 20,00 + outras despesas R$ 40,00 − desconto R$ 100,00 − ICMS R$ 171,70 − PIS R$ 6,57 − COFINS R$ 30,30 | **R$ 801,43**                                                             | `auditor.test.ts`, `amostraCorreta()`                                               |
+| NF-e, ICMS não excluído no XML | Base informada R$ 973,13 contra referência R$ 801,43; diferença = 973,13 − 801,43                                                               | **R$ 171,70** de divergência de composição                                | `auditor.test.ts`, `amostraBaseComIcms()`; achado de laboratório não prevê rejeição |
+| NF-e, PIS-ST/COFINS-ST         | Base usual R$ 801,43; PIS-ST de R$ 1,00 com `indSomaPISST=1` não é subtraído; COFINS-ST de R$ 2,00 com `indSomaCOFINSST=0` é subtraído          | **R$ 799,43**; mudando o indicador do PIS-ST para `0`, base **R$ 798,43** | `auditor.test.ts`; esperado aritmético fixado em centavos                           |
+| CT-e, composição de base       | Serviço R$ 1.000,00 − ICMS R$ 120,00                                                                                                            | **R$ 880,00**                                                             | `expansao.test.ts`, `cteCorreto`                                                    |
+| NFS-e, fatos até 2026          | Serviço R$ 1.000,00 − ISS R$ 50,00 − PIS R$ 6,50 − COFINS R$ 30,00                                                                              | **R$ 913,50**                                                             | `expansao.test.ts`, `dpsCorreta`                                                    |
+| NFS-e, fato em 2027            | Serviço R$ 1.000,00 − ISS R$ 50,00; PIS/COFINS não são subtraídos nessa fórmula a partir de 2027                                                | **R$ 950,00**                                                             | `expansao.test.ts`, `dpsBase2027`                                                   |
+| NFS-e, ajustes 2026            | R$ 1.000,00 − ISS R$ 50,00 − ajuste redutor R$ 25,00 + ajuste comércio exterior R$ 10,00 − PIS R$ 6,50 − COFINS R$ 30,00                        | **R$ 898,50**                                                             | Novo caso em `expansao.test.ts`                                                     |
+| NFS-e, mesmos ajustes em 2027  | R$ 1.000,00 − ISS R$ 50,00 − ajuste redutor R$ 25,00 + ajuste comércio exterior R$ 10,00                                                        | **R$ 935,00**                                                             | Novo caso em `expansao.test.ts`                                                     |
+
+## 3. Regra de interpretação da base NF-e/NFC-e
+
+A recomposição em `motor.ts` é uma comparação do laboratório com a composição do art. 12 da LC 214/2025 e com a regra de validação UB16-10 que apareceu em versões da NT da NF-e. A NT 2026.008 v1.02 registra UB16-10 entre as regras removidas. **Portanto, o laboratório não deve dizer que uma divergência de base será rejeitada, nem afirmar que uma NF-e foi autorizada com imposto incorreto sem evidência do ambiente, da versão e do documento.** O identificador `BASE-UB16-10` é legado/interno e não é código de rejeição vigente.
+
+A composição legal requer tratamento de tipo de tributo, incidência e documento. Uma soma aritmética simples não prova se todo campo está juridicamente presente, destacado ou excluível. O relatório é uma pista verificável para suporte, a ser confrontada com os elementos do XML e a fonte vigente.
+
+## 4. NFS-e: fórmula específica e ajustes agora testados
+
+A NT 009 v1.01 descreve, para a base de IBS/CBS, serviço menos desconto incondicional, menos um ajuste geral **ou** o ajuste próprio de imóveis, menos ISSQN, mais o ajuste de comércio exterior quando aplicável; até 2026 também são subtraídos PIS e COFINS. De 2027 a 2032, PIS e COFINS deixam de ser subtraídos. A versão implementada extrai e testa os campos `vCalcAjusteBCIBSCBS`, `vCalcAjusteBCLocImoveis` e `vAjusteBCIBSCBSComExt`.
+
+Se os dois campos redutores geral e de imóveis aparecerem simultaneamente, o motor usa o geral e não soma ambos, para evitar dupla dedução silenciosa; essa combinação deve ser revisada como potencial incoerência de entrada. A implementação não pretende validar se a operação tem direito ao ajuste.
+
+## 5. Correção de dados locais confirmada na revisão
+
+A comparação com a consulta oficial SVRS confirmou descrições/reduções incorretas em entradas locais; foi construído `src/auditor/cclasstrib-v171.ts` como snapshot dos 173 registros da v1.71, incluindo descrições, percentuais IBS/CBS distintos quando aplicável, datas de vigência e modelos habilitados. `analisar.ts` agora sinaliza modelo não listado e data fora da vigência como informações para conferência, não rejeições. O snapshot melhora consistência documental, mas **não decide o enquadramento nem as condições legais da operação**, e deve ser atualizado quando a fonte oficial publicar nova versão.
+
+## 6. Fontes primárias para conferência
+
+- Lei Complementar nº 214/2025, texto compilado no Planalto: <https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214.htm> — conferir em especial art. 12 e disposições de transição, com alterações posteriores.
+- NT 2026.008 v1.02, Portal Nacional da NF-e: <https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=rOcNQUi7Alw%3D&AspxAutoDetectCookieSupport=1> — cronologia e regras de validação do leiaute NF-e/NFC-e.
+- NT 2020.005, Portal Nacional da NF-e: <https://www.nfe.fazenda.gov.br/portal/exibirArquivo.aspx?conteudo=KG9zngPAflQ%3D&AspxAutoDetectCookieSupport=1> — campos `indSomaPISST` e `indSomaCOFINSST`.
+- Página de notas técnicas vigentes e não vigentes do Portal NF-e: <https://www.nfe.fazenda.gov.br/portal/listaConteudo.aspx?tipoConteudo=04BIflQt1aY%3D&AspxAutoDetectCookieSupport=1> — verificar se uma versão foi substituída.
+- NT 009 v1.01 da NFS-e, portal gov.br: <https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-009-se-cgnfse-v-1-01.pdf> — fórmulas e campos de ajuste.
+- Cronograma oficial de implantação da NT 009: <https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/atualizacoes-e-implantacoes/cronograma-das-releases-da-nota-tecnica-009> — leiaute e datas em produção.
+- Portal da Conformidade Fácil/SVRS, tabela oficial de classificação tributária: <https://dfe-portal.svrs.rs.gov.br/DFE/ClassificacaoTributaria>.
+- Portal NF-e, listagem de Informes Técnicos: <https://www.nfe.fazenda.gov.br/portal/informe.aspx?ehCTG=false&AspxAutoDetectCookieSupport=1> — referência para IT 2025.002 v1.71.
+
+## 7. Critérios de atualização desta matriz
+
+1. Registrar modelo, versão do leiaute/tabela, data de vigência e fonte oficial de toda regra nova.
+2. Criar fixture independente que represente a regra e calcule o resultado esperado fora do motor sob teste.
+3. Cobrir caminho positivo, divergência, campos ausentes, limites de centavo e datas de transição.
+4. Manter separado: regra legal de cálculo, regra de validação do documento e comportamento observado de autorizador.
+5. Não elevar um código não catalogado a "inválido"; não classificar cenário sintético como prova de autorização real.
