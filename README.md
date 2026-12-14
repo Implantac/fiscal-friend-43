@@ -44,8 +44,10 @@ Detalhes: [`docs/modelo-dados.md`](docs/modelo-dados.md) ·
   Lovable Cloud via `SUPABASE_DB_URL`. A conexão é feita como o role `postgres`,
   **não** como `service_role`: `service_role` tem `BYPASSRLS` e anularia o
   isolamento por tenant. Com `FISCAL_PERSISTENCIA=auto` (padrão) o sistema usa
-  Postgres quando há conexão e memória em desenvolvimento — e recusa memória em
-  produção em vez de fingir que persiste.
+  Postgres quando há conexão; sem string de conexão em produção ele cai para
+  memória **com erro explícito no log** (`avisarSeMemoriaEmProducao`) — sessões
+  e documentos sumiriam a cada restart. `FISCAL_PERSISTENCIA=postgres` falha
+  alto sem a string de conexão, e `memoria` explícito é recusado em produção.
 - **Documentos reais** (`/documentos`): criam documento persistido com número
   reservado atomicamente, atrás de `exigirContexto()` e de verificação de papel
   no servidor. Nascem em `simulacao`, sem valor fiscal. `autorizado`,
@@ -127,10 +129,13 @@ responsabilidades do back-end, exemplo de payload interno, falhas previstas e ra
 - [docs/fiscal-assumptions.md](docs/fiscal-assumptions.md) — premissas, o que é fato e o que é suposição
 - [docs/test-scenarios.md](docs/test-scenarios.md) — cenários de teste manual
 
-## Estado atual (2026-10-14)
+## Estado atual (2026-12-14)
 
-O projeto continua sendo um **protótipo em Ambiente de Simulação**, agora com
-fundação de engenharia para evoluir a plataforma fiscal:
+O projeto é um **simulador em Ambiente de Simulação sobre uma fundação de
+plataforma real e testada** — as seções acima descrevem o que já existe:
+banco com RLS, sessão, documentos persistidos, API de auditoria versionada.
+
+O que a fundação cobre hoje:
 
 - **Motor monetário exato** (`src/lib/money.ts`): `bigint` em centavos, sem
   `number`/`toFixed`/`Math.round`, quatro critérios de arredondamento explícitos
@@ -138,17 +143,22 @@ fundação de engenharia para evoluir a plataforma fiscal:
 - **Modelo de pendência** (`src/domain/pendencia.ts`): nenhum número de cenário
   é exibido sem a pendência que explica por que ele não é apuração fiscal.
 - **Registro de regras fiscais** (`src/fiscal/regras.ts`): fonte, vigência,
-  versão, casos de teste e ciclo de vida. Começa **sem nenhuma regra validada** —
-  nenhuma documentação oficial foi conferida.
-- **Testes automatizados** (`npm run test`): 62 testes cobrindo cálculo, XML,
-  pendências e registro de regras.
+  versão, casos de teste e ciclo de vida. Continua **sem nenhuma regra
+  validada** — nenhuma documentação oficial foi conferida.
+- **Testes automatizados** (`npm run test`): 500+ testes — cálculo, XML,
+  sessão, API do auditor, componentes. Com `DATABASE_URL`, a validação contra
+  Postgres **real** (`validacao-postgres.test.ts` + `sessao.postgres.test.ts`):
+  RLS, isolamento entre tenants e o ciclo completo de login.
+- **CI** (`.github/workflows/ci.yml`): `npm run verify` em push/PR e um job
+  com Postgres real (migrações aplicadas + validação de RLS e sessão).
 - **Verificação completa** (`npm run verify`): typecheck + lint + testes.
 
 Auditoria técnica e matriz de lacunas: [`docs/auditoria-tecnica.md`](docs/auditoria-tecnica.md).
 
-Ainda **não** existe: back-end, banco de dados, autenticação, isolamento
-multiempresa, certificado digital, assinatura, XSD oficial versionado e
-integração com SEFAZ/provedores. Nada disso é simulado como se fosse real.
+Ainda **não** existe: emissão e transmissão reais (SEFAZ/TecnoSpeed/PlugNotas),
+certificado digital, assinatura, XSD oficial versionado, cadastro de
+empresa/estabelecimento em produção e o back-end Python de regras fiscais.
+Nada disso é simulado como se fosse real.
 
 ## Stack
 

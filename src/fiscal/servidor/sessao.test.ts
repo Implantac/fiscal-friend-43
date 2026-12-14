@@ -231,10 +231,22 @@ describe("sessão — resolução de contexto", () => {
     expect(await resolverContexto(deps, token, AGORA)).toBeNull();
   });
 
+  it("devolve quem foi deslogado (para a auditoria de logout)", async () => {
+    const deps = montar();
+    await comUsuario(deps);
+    const { token } = await login(deps);
+    await expect(encerrarSessao(deps, token)).resolves.toEqual({
+      tenantId: TENANT,
+      usuarioId: "usr-1",
+    });
+    // segunda chamada: sessão já revogada → null (idempotente)
+    await expect(encerrarSessao(deps, token)).resolves.toBeNull();
+  });
+
   it("logout é idempotente: token inválido não gera erro", async () => {
     const deps = montar();
-    await expect(encerrarSessao(deps, "token-inventado")).resolves.toBeUndefined();
-    await expect(encerrarSessao(deps, "")).resolves.toBeUndefined();
+    await expect(encerrarSessao(deps, "token-inventado")).resolves.toBeNull();
+    await expect(encerrarSessao(deps, "")).resolves.toBeNull();
   });
 
   it("usuário desativado depois do login perde a sessão", async () => {

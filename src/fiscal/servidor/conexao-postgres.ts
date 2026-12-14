@@ -50,7 +50,16 @@ export interface OpcoesConexao {
   connectionTimeoutMillis?: number;
 }
 
-function sslDasOpcoes(): OpcoesConexao["ssl"] {
+/**
+ * SSL da conexão, lido de `DATABASE_SSL`:
+ * `disable`/`off`/`false` → sem TLS; `no-verify`/`insecure` → TLS sem
+ * verificar o certificado; qualquer outra coisa (padrão) → TLS verificado.
+ *
+ * Exportado para os testes de integração usarem a MESMA regra da aplicação —
+ * um teste com SSL hardcoded não falharia onde a aplicação funciona, nem
+ * vice-versa.
+ */
+export function sslDasOpcoes(): OpcoesConexao["ssl"] {
   const modo = (process.env["DATABASE_SSL"] ?? "").toLowerCase();
   if (modo === "disable" || modo === "off" || modo === "false") return false;
   if (modo === "no-verify" || modo === "insecure") return { rejectUnauthorized: false };

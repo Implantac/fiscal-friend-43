@@ -200,7 +200,10 @@ export async function auditarRequisicao(req: RequisicaoAuditoria): Promise<Respo
       ...(req.marca !== undefined ? { marca: req.marca } : {}),
       incluirTicket: true,
     });
-    const { texto: _texto, ...semTexto } = payload as RelatorioApi & { texto?: string };
+    // `RelatorioApi` não tem `texto` — o campo é `laudoTexto`. A destruturação
+    // antiga removia um campo inexistente e deixava o laudo inteiro duplicado
+    // dentro do JSON junto do PDF (`laudoPdf`).
+    const { laudoTexto: _laudo, ...semTexto } = payload;
     return json(
       200,
       {
@@ -440,6 +443,24 @@ function limitadorDe(opcoes: OpcoesHandler, limite: OpcoesLimitador) {
   return novo;
 }
 
+/**
+ * IP para a chave de rate limit quando não há token.
+ *
+ * Usa o **último** hop de `x-forwarded-for`: o primeiro é controlável pelo
+ * cliente (ele pode prependar qualquer coisa), e o último é acrescentado pelo
+ * proxy de confiança (Vercel). Em deploy sem proxy, o header simples é o
+ * próprio valor.
+ */
+function ipConfiavel(request: Request): string {
+  const xff = request.headers.get("x-forwarded-for");
+  if (!xff) return "desconhecido";
+  const hops = xff
+    .split(",")
+    .map((h) => h.trim())
+    .filter(Boolean);
+  return hops[hops.length - 1] ?? "desconhecido";
+}
+
 function novoRequestId(opcoes: OpcoesHandler): string {
   if (opcoes.gerarId) return opcoes.gerarId();
   const aleatorio = globalThis.crypto?.randomUUID?.();
@@ -502,13 +523,15 @@ export async function atenderApiAuditoria(
   const base = { "x-request-id": requestId };
 
   if (request.method === "OPTIONS") {
+    // Preflight NÃO libera CORS: esta API é server-to-server (ERP/softwarehouse).
+    // Um `access-control-allow-origin: *` no preflight sem ACAO na resposta
+    // real só gerava falha confusa no navegador, e liberar CORS de verdade
+    // deixaria qualquer site dirigir a API a partir do navegador da vítima.
+    // Mesma origem (a própria UI) não precisa de preflight.
     return new Response(null, {
       status: 204,
       headers: {
         allow: "POST, OPTIONS",
-        "access-control-allow-origin": "*",
-        "access-control-allow-headers": "authorization, content-type",
-        "access-control-allow-methods": "POST, OPTIONS",
         ...base,
       },
     });
@@ -562,53 +585,18 @@ export async function atenderApiAuditoria(
   }
 
   const autenticacao = await autenticar(request.headers.get("authorization"), tokens);
-  if (!autenticacao.ok) {
-    const mensagem =
-      autenticacao.motivo === "sem-token"
-        ? "Envie o token no cabeçalho Authorization: Bearer <token>."
-        : "Token inválido ou revogado.";
-    const resposta = erroJson(
-      401,
-      "NAO_AUTORIZADO",
-      mensagem,
-      {},
-      { ...base, "www-authenticate": 'Bearer realm="auditoria"' },
-    );
-    return comHeadersComuns(resposta, { ...base, "www-authenticate": 'Bearer realm="auditoria"' });
-  }
-  const identidade: IdentidadeApi = autenticacao.identidade;
+  const identidade: IdentidadeApi | null = autenticacao.ok ? autenticacao.identidade : null;
 
-  if (request.method !== "POST") {
-    const resposta = erroJson(
-      405,
-      "METODO_NAO_PERMITIDO",
-      "Use POST com o XML no corpo.",
-      { allow: ["POST", "OPTIONS"] },
-      base,
-    );
-    return comHeadersComuns(resposta, { ...base, allow: "POST, OPTIONS" });
-  }
-
-  if (!temEscopo(identidade, "auditar")) {
-    const resposta = erroJson(
-      403,
-      "ESCOPO_INSUFICIENTE",
-      "Este token não tem o escopo `auditar`.",
-      {},
-      base,
-    );
-    return comHeadersComuns(resposta, base);
-  }
-
-  // Limite por token (ou por IP quando aberto) — um cliente não derruba o outro.
-  const chave = identidade.autenticado
-    ? `token:${identidade.nome}`
-    : `ip:${request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "desconhecido"}`;
+  // Limite ANTES de qualquer resposta de erro. Antes, 401/403/405 saíam antes
+  // de consumir cota: com `API_TOKENS` ligado, brute-force de token e flood
+  // sem credencial seriam ilimitados. Chave = token quando autenticado (um
+  // cliente não derruba o outro); IP quando não — inclusive no modo piloto.
+  const chave = identidade?.autenticado ? `token:${identidade.nome}` : `ip:${ipConfiavel(request)}`;
   const consumo = limitadorDe(opcoes, limite).consumir(chave);
-  const headersLimite = {
+  const headersLimite: Record<string, string> = {
     "x-ratelimit-limit": String(consumo.limite),
     "x-ratelimit-remaining": String(consumo.restantes),
-    "x-identidade": identidade.nome,
+    ...(identidade ? { "x-identidade": identidade.nome } : {}),
   };
   if (!consumo.permitido) {
     const resposta = erroJson(
@@ -623,6 +611,48 @@ export async function atenderApiAuditoria(
       "retry-after": String(consumo.esperarSegundos),
       ...headersLimite,
     });
+  }
+
+  if (!autenticacao.ok) {
+    const mensagem =
+      autenticacao.motivo === "sem-token"
+        ? "Envie o token no cabeçalho Authorization: Bearer <token>."
+        : "Token inválido ou revogado.";
+    const resposta = erroJson(
+      401,
+      "NAO_AUTORIZADO",
+      mensagem,
+      {},
+      { ...base, "www-authenticate": 'Bearer realm="auditoria"', ...headersLimite },
+    );
+    return comHeadersComuns(resposta, {
+      ...base,
+      "www-authenticate": 'Bearer realm="auditoria"',
+      ...headersLimite,
+    });
+  }
+  if (!identidade) throw new Error("autenticacao.ok sem identidade — inalcançável");
+
+  if (request.method !== "POST") {
+    const resposta = erroJson(
+      405,
+      "METODO_NAO_PERMITIDO",
+      "Use POST com o XML no corpo.",
+      { allow: ["POST", "OPTIONS"] },
+      base,
+    );
+    return comHeadersComuns(resposta, { ...base, allow: "POST, OPTIONS", ...headersLimite });
+  }
+
+  if (!temEscopo(identidade, "auditar")) {
+    const resposta = erroJson(
+      403,
+      "ESCOPO_INSUFICIENTE",
+      "Este token não tem o escopo `auditar`.",
+      {},
+      base,
+    );
+    return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
   const tamanhoDeclarado = Number(request.headers.get("content-length") ?? "0");

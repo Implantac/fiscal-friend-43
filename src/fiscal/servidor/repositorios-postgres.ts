@@ -98,19 +98,31 @@ export class UsuariosPostgres implements RepositorioUsuarios {
     );
   }
 
+  /**
+   * LEITURA com contexto de tenant — `emTransacao(tenantId, …)`, não `query`
+   * solto. A política RLS de `usuarios` é estrita (`tenant_id = tenant_atual()`
+   * com FORCE): sem `app.tenant_id` fixado, `tenant_atual()` é NULL, a
+   * comparação não é verdadeira e a consulta devolve **zero linhas** — o login
+   * responderia "E-mail ou senha inválidos" para uma credencial correta, e
+   * `resolverContexto` devolveria "Sessão inválida" logo depois. Nenhum teste
+   * pegava: `pg-mem` não implementa RLS e o caminho em memória não tem
+   * política. Ver `sessao.postgres.test.ts`.
+   */
   async buscarPorEmail(tenantId: string, email: string): Promise<UsuarioInterno | undefined> {
-    const linhas = await this.db.query<LinhaUsuario>(
-      `${SQL_USUARIO} WHERE tenant_id = $1 AND lower(email) = lower($2)`,
-      [tenantId, email],
+    const linhas = await this.db.emTransacao(tenantId, (tx) =>
+      tx.query<LinhaUsuario>(`${SQL_USUARIO} WHERE tenant_id = $1 AND lower(email) = lower($2)`, [
+        tenantId,
+        email,
+      ]),
     );
     const l = linhas[0];
     return l ? paraUsuario(l) : undefined;
   }
 
+  /** Mesma regra de `buscarPorEmail`: leitura de `usuarios` exige o contexto. */
   async buscarPorId(tenantId: string, id: string): Promise<UsuarioInterno | undefined> {
-    const linhas = await this.db.query<LinhaUsuario>(
-      `${SQL_USUARIO} WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, id],
+    const linhas = await this.db.emTransacao(tenantId, (tx) =>
+      tx.query<LinhaUsuario>(`${SQL_USUARIO} WHERE tenant_id = $1 AND id = $2`, [tenantId, id]),
     );
     const l = linhas[0];
     return l ? paraUsuario(l) : undefined;

@@ -247,6 +247,76 @@ describe("limite de requisições", () => {
     expect((await pedirCom("tok-suporte")).status).toBe(429);
     expect((await pedirCom("tok-consulta")).status).toBe(200);
   });
+
+  it("401 CONSUME a cota: flood de token inválido recebe 429, não 401 infinito", async () => {
+    // Regressão do reordenamento: antes, a resposta401 saía antes de
+    // `consumir()`, e brute-force/flood sem credencial era ilimitado.
+    const limitador = criarLimitador({ maximo: 2, janelaMs: 60_000 });
+    const env = { API_TOKENS: TOKENS };
+    const pedir = () =>
+      atenderApiAuditoria(pedido("/api/v1/auditoria", xmlCte, { token: "errado" }), {
+        env,
+        limitador,
+      });
+
+    const primeira = await pedir();
+    expect(primeira.status).toBe(401);
+    expect(primeira.headers.get("x-ratelimit-remaining")).toBe("1");
+    expect((await pedir()).status).toBe(401);
+    const terceira = await pedir();
+    expect(terceira.status).toBe(429);
+    expect((await json(terceira)).erro.codigo).toBe("LIMITE_EXCEDIDO");
+  });
+
+  it("modo piloto: a cota usa o ÚLTIMO hop do XFF — o primeiro é forjável", async () => {
+    const limitador = criarLimitador({ maximo: 1, janelaMs: 60_000 });
+    const pedir = (xff: string) =>
+      atenderApiAuditoria(
+        new Request("http://local/api/v1/auditoria", {
+          method: "POST",
+          headers: { "content-type": "application/xml", "x-forwarded-for": xff },
+          body: xmlCte,
+        }),
+        { env: {}, limitador },
+      );
+
+    expect((await pedir("10.0.0.1, 1.2.3.4")).status).toBe(200);
+    // Primeiro hop igual (forged), hop final diferente → cota diferente: só
+    // o último hop é do proxy de confiança. Com chave no primeiro hop, este
+    // segundo pedido estouraria a cota do atacante no IP da vítima.
+    expect((await pedir("10.0.0.1, 5.6.7.8")).status).toBe(200);
+    // Mesmo hop final de volta → estoura.
+    expect((await pedir("9.9.9.9, 1.2.3.4")).status).toBe(429);
+  });
+});
+
+describe("escopo de entrega e CORS", () => {
+  it("OPTIONS não libera CORS — a API é server-to-server", async () => {
+    const r = await atenderApiAuditoria(
+      new Request("http://local/api/v1/auditoria", { method: "OPTIONS" }),
+      configurarApi(),
+    );
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-origin")).toBeNull();
+    expect(r.headers.get("allow")).toBe("POST, OPTIONS");
+  });
+
+  it("PDF em JSON (?formato=json) não duplica o laudo em texto", async () => {
+    const corpo = JSON.stringify({ xml: xmlCte, laudo: true, formatoLaudo: "pdf" });
+    const r = await atenderApiAuditoria(
+      new Request("http://local/api/v1/auditoria?formato=json", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer tok-suporte" },
+        body: corpo,
+      }),
+      configurarApi(),
+    );
+    expect(r.status).toBe(200);
+    const d = await json(r);
+    expect(d.laudoPdf.conteudo).toBeTruthy();
+    // O campo antigo `texto` não existia; o que saía duplicado era `laudoTexto`.
+    expect(d.laudoTexto).toBeUndefined();
+  });
 });
 
 describe("lote", () => {

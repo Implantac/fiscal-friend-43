@@ -50,9 +50,17 @@ export class ErroXml extends Error {
 }
 
 const RE_DECL = /^\s*<\?xml[^>]*\?>/;
-const RE_COMENTARIO = /<!--[\s\S]*?-->/g;
+/**
+ * Regex **sticky** (`y`): casam exatamente em `lastIndex`, sobre o documento
+ * completo. A versão anterior fatiava o restante do texto a cada comentário,
+ * nome de tag e atributo — O(n²) em XML hostil (5 MB de `<!--x-->` travava o
+ * worker por minutos). Sticky mantém a semântica (âncora no ponto atual) em
+ * tempo linear.
+ */
+const RE_COMENTARIO = /<!--[\s\S]*?-->/y;
 const RE_CDATA = /<!\[CDATA\[([\s\S]*?)\]\]>/g;
-const RE_NOME = /^[A-Za-z_:][-A-Za-z0-9_:.]*/;
+const RE_NOME = /[A-Za-z_:][-A-Za-z0-9_:.]*/y;
+const RE_ATRIBUTO = /([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*("[^"]*"|'[^']*')/y;
 
 function semPrefixo(nome: string): string {
   const i = nome.indexOf(":");
@@ -106,10 +114,9 @@ class Parser {
       while (this.pos < this.texto.length && /\s/.test(this.texto[this.pos]!)) {
         this.avancar(1);
       }
-      RE_COMENTARIO.lastIndex = 0;
-      const resto = this.texto.slice(this.pos);
-      const m = RE_COMENTARIO.exec(resto);
-      if (m && m.index === 0) {
+      RE_COMENTARIO.lastIndex = this.pos;
+      const m = RE_COMENTARIO.exec(this.texto);
+      if (m) {
         this.avancar(m[0].length);
         continue;
       }
@@ -123,8 +130,8 @@ class Parser {
       throw new ErroXml("Texto onde se esperava um elemento.", this.linha);
     }
     this.avancar(1);
-    const resto = this.texto.slice(this.pos);
-    const mnome = RE_NOME.exec(resto);
+    RE_NOME.lastIndex = this.pos;
+    const mnome = RE_NOME.exec(this.texto);
     if (!mnome) throw new ErroXml("Nome de elemento inválido.", this.linha);
     const nomeCompleto = mnome[0];
     this.avancar(nomeCompleto.length);
@@ -154,9 +161,8 @@ class Parser {
       }
       if (c === undefined) throw new ErroXml("Fim inesperado do arquivo.", this.linha);
 
-      const mattr = /^([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*("[^"]*"|'[^']*')/.exec(
-        this.texto.slice(this.pos),
-      );
+      RE_ATRIBUTO.lastIndex = this.pos;
+      const mattr = RE_ATRIBUTO.exec(this.texto);
       if (!mattr) throw new ErroXml("Atributo inválido.", this.linha);
       atributos[mattr[1]!] = descapar(mattr[2]!.slice(1, -1));
       this.avancar(mattr[0].length);

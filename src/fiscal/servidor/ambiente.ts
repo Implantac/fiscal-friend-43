@@ -77,6 +77,28 @@ export function decisaoAtual(): DecisaoPersistencia {
   });
 }
 
+let memoriaAvisada = false;
+
+/**
+ * Grita uma vez por processo quando produção vai rodar em memória.
+ *
+ * `auto` sem string de conexão em produção é silencioso por decisão testada
+ * ("o modo auto não adivinha intenção") — mas o custo do silêncio é alto: o
+ * sistema "funciona" e perde sessões e documentos a cada restart do lambda.
+ * Falhar alto aqui quebraria deploys que hoje estão de pé; gritar no log é o
+ * meio termo honesto até a string de conexão ser configurada.
+ */
+export function avisarSeMemoriaEmProducao(decisao: DecisaoPersistencia): void {
+  if (decisao.tipo !== "memoria" || !emProducao() || memoriaAvisada) return;
+  memoriaAvisada = true;
+  console.error(
+    "[fiscal] PERSISTÊNCIA EM MEMÓRIA EM PRODUÇÃO: FISCAL_PERSISTENCIA=auto " +
+      "sem SUPABASE_DB_URL/DATABASE_URL. Sessões e documentos somem a cada " +
+      "restart. Configure a string de conexão (ou defina FISCAL_PERSISTENCIA=postgres " +
+      "para falhar alto em vez de persistir em memória).",
+  );
+}
+
 /* ------------------------------------------------- identificadores derivados */
 
 function fnv1a(texto: string, semente: number): number {

@@ -246,10 +246,15 @@ de `docs/test-scenarios.md` replicados + matriz de lacunas atualizada.
 
 ## 8. Notas de ambiente (para quem for rodar)
 
-1. **Gerenciador de pacotes:** o projeto usa **bun** (`bun.lock`). A auditoria e
-   a implementação rodaram com `npm` porque o sandbox não tinha bun. O
-   `package-lock.json` gerado foi removido e ignorado no `.gitignore`; rode
-   `bun install` para regenerar o lockfile canônico com o novo `vitest`.
+1. **Gerenciador de pacotes:** a fonte da verdade hoje é **npm**
+   (`package-lock.json` versionado — a Vercel instala com ele, e o `npm ci`
+   reproduz o build). O `bun.lock` continua no repo **dessincronizado** desde a
+   Etapa 2.5 (sem `pg`, `pg-mem`, `@types/pg`): ou regenere com `bun install`
+   onde houver bun, ou remova o `bun.lock` para eliminar a ambiguidade — ter
+   dois lockfiles, um deles velho, é como ter duas respostas para "de que versão
+   é esta dependência?". *(Este parágrafo corrige a versão anterior, que dizia
+   que o `package-lock.json` tinha sido removido — ele foi reintroduzido no
+   commit `95323e1` justamente porque a Vercel precisa de resolução estável.)*
 2. **Node:** `@tanstack/start-storage-context` exige Node ≥ 22.12.0. O build
    passou em Node 20.20.2, mas a CI deve fixar Node 22.
 3. **`npm run preview`:** o bundle nitro é gerado em `.output/`, enquanto o

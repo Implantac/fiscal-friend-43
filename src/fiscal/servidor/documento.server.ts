@@ -1,7 +1,7 @@
 import { UnidadeTrabalhoMemoria } from "@/fiscal/persistencia";
 import { ServicoNumeracaoMemoria } from "@/fiscal/numeracao";
 import { AuditoriaMemoria } from "@/fiscal/auditoria";
-import { decisaoAtual } from "./ambiente";
+import { avisarSeMemoriaEmProducao, decisaoAtual } from "./ambiente";
 import { registroGlobal } from "./registro";
 import { estruturaDev } from "./sessao.server";
 import type { EmUnidadeDeTrabalho } from "./documento";
@@ -35,6 +35,7 @@ function registro(): RegistroDocumento {
 export async function unidadeDocumento(): Promise<EmUnidadeDeTrabalho> {
   const decisao = decisaoAtual();
   if (decisao.tipo === "erro") throw new Error(decisao.mensagem);
+  avisarSeMemoriaEmProducao(decisao);
   if (decisao.tipo === "memoria") return unidadeMemoria();
 
   const reg = registro();

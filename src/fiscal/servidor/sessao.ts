@@ -169,14 +169,24 @@ export async function resolverContexto(
   };
 }
 
-/** Encerra a sessão (logout). Idempotente: token inválido não gera erro. */
-export async function encerrarSessao(deps: DependenciasSessao, token: string): Promise<void> {
-  if (!token) return;
+/**
+ * Encerra a sessão (logout). Idempotente: token inválido não gera erro.
+ *
+ * Devolve **quem** foi deslogado (`tenantId` + `usuarioId`) para a camada
+ * HTTP registrar `sessao.encerrada` na auditoria — README: "login/logout
+ * auditados". `null` = nada a revogar.
+ */
+export async function encerrarSessao(
+  deps: DependenciasSessao,
+  token: string,
+): Promise<{ tenantId: string; usuarioId: string } | null> {
+  if (!token) return null;
   const sessao = await deps.sessoes.buscarPorTokenHash(hashToken(token));
-  if (!sessao || sessao.revogadaEm) return;
+  if (!sessao || sessao.revogadaEm) return null;
   // O tenant só é conhecido AGORA, depois de a sessão ser encontrada. É ele que
   // autoriza a revogação — a política de RLS de `sessoes` exige o contexto.
   await deps.sessoes.revogar(sessao.tenantId, sessao.id);
+  return { tenantId: sessao.tenantId, usuarioId: sessao.usuarioId };
 }
 
 /** Encerra todas as sessões de um usuário (ex.: troca de senha, desativação). */

@@ -31,7 +31,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Este projeto usa bun (bun.lock). Evita lockfiles duplicados.
+# Lockfiles: a fonte da verdade é o package-lock.json (a Vercel instala com
+# npm). O bun.lock ainda está versionado, porém dessincronizado desde a
+# Etapa 2.5 — regenere com `bun install` ou remova; não adicione um terceiro.
+
+# Artefatos temporários de captura de tela/tmp-*.png
 
 # Vercel
 .vercel

@@ -95,12 +95,42 @@ export const encerrarSessao = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ ok: true }> => {
     const http = await import("./http-cookies");
     const logica = await import("./sessao");
-    const { obterDependencias } = await import("./sessao.server");
+    const { obterDependencias, obterAuditoria } = await import("./sessao.server");
     const token = http.lerCookieSessao();
     if (token) {
-      await logica.encerrarSessao(await obterDependencias(), token).catch(() => {
-        /* logout é melhor-esforço: falhar aqui não é falha de segurança */
-      });
+      try {
+        const encerrada = await logica.encerrarSessao(await obterDependencias(), token);
+        if (encerrada) {
+          // Best-effort (o login é fail-closed; aqui a sessão JÁ foi revogada
+          // e uma falha de auditoria não pode transformar logout em 500).
+          await obterAuditoria()
+            .registrar({
+              em: new Date().toISOString(),
+              tenantId: encerrada.tenantId,
+              usuarioId: encerrada.usuarioId,
+              papel: "desconhecido",
+              acao: "sessao.encerrada",
+              entidade: "sessao",
+              entidadeId: encerrada.usuarioId,
+              resumo: "Sessão encerrada pelo usuário.",
+              origem: "usuario",
+              sessao: "http",
+            })
+            .catch((erro) => {
+              console.warn(
+                "falha ao registrar auditoria de logout:",
+                erro instanceof Error ? erro.message : String(erro),
+              );
+            });
+        }
+      } catch (erro) {
+        // Revogação pode falhar com banco indisponível — o cookie é limpo de
+        // qualquer forma e o próximo request cai em 401.
+        console.warn(
+          "falha ao encerrar sessão:",
+          erro instanceof Error ? erro.message : String(erro),
+        );
+      }
     }
     http.apagarCookieSessao();
     return { ok: true };

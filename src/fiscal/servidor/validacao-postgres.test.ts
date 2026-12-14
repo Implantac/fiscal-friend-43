@@ -27,7 +27,7 @@
 
 import { readFileSync, readdirSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { urlDoBanco } from "./conexao-postgres";
+import { sslDasOpcoes, urlDoBanco } from "./conexao-postgres";
 import {
   DDL_CONTROLE,
   descobrir,
@@ -65,12 +65,45 @@ type Conexao = {
 let conexao: Conexao | undefined;
 let migracoNoDisco: Migracao[] = [];
 
+/**
+ * Remove tenants de validação e suas dependentes, com contexto de tenant por
+ * transação (RLS). Não toca em `auditoria` nem `eventos_documento`: são
+ * append-only — trigger bloqueia DELETE — e nenhum teste de validação cria
+ * essas linhas. Chamado no beforeAll (higiene após run interrompido) e no
+ * afterAll (estado limpo para a próxima rodada).
+ */
+async function limparTenantsDeValidacao(): Promise<void> {
+  const ids = await conexao!.query("SELECT id FROM tenants WHERE nome LIKE 'validacao-%'");
+  for (const row of ids.rows) {
+    const id = String(row["id"]);
+    await conexao!.query("BEGIN");
+    try {
+      await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [id]);
+      await conexao!.query("DELETE FROM documentos_fiscais WHERE tenant_id = $1", [id]);
+      await conexao!.query("DELETE FROM estabelecimentos WHERE tenant_id = $1", [id]);
+      await conexao!.query("DELETE FROM empresas WHERE tenant_id = $1", [id]);
+      await conexao!.query("DELETE FROM usuarios WHERE tenant_id = $1", [id]);
+      await conexao!.query("DELETE FROM sessoes WHERE tenant_id = $1", [id]);
+      await conexao!.query("COMMIT");
+    } catch (erro) {
+      await conexao!.query("ROLLBACK").catch(() => undefined);
+      throw erro;
+    }
+    await conexao!.query("DELETE FROM tenants WHERE id = $1", [id]);
+  }
+}
+
 beforeAll(async () => {
   if (!PODE_RODAR) return;
   const { default: pg } = await import("pg");
   const cliente = new pg.Client({
     connectionString: URL,
-    ssl: { rejectUnauthorized: false },
+    // Mesma regra de SSL da aplicação (`DATABASE_SSL`): `disable` permite
+    // servidor local sem TLS; o padrão exige certificado válido, como o
+    // Lovable Cloud. Antes o TLS era hardcoded `rejectUnauthorized: false`,
+    // o que impedia rodar contra Postgres local e era mais fraco que a
+    // aplicação em produção.
+    ssl: sslDasOpcoes(),
     statement_timeout: 20_000,
   });
   await cliente.connect();
@@ -81,19 +114,15 @@ beforeAll(async () => {
       .filter((f) => f.endsWith(".sql"))
       .map((f) => ({ nome: f, conteudo: readFileSync(`db/migrations/${f}`, "utf8") })),
   );
+  await limparTenantsDeValidacao();
 });
 
 afterAll(async () => {
   if (!conexao) return;
-  // Limpa o que estes testes criaram, para poderem rodar de novo.
-  await conexao
-    .query("DELETE FROM documentos_fiscais WHERE familia LIKE 'validacao-%'")
-    .catch(() => undefined);
-  await conexao
-    .query("DELETE FROM estabelecimentos WHERE cnpj LIKE '99999999%'")
-    .catch(() => undefined);
-  await conexao.query("DELETE FROM empresas WHERE cnpj LIKE '99999999%'").catch(() => undefined);
-  await conexao.query("DELETE FROM tenants WHERE nome LIKE 'validacao-%'").catch(() => undefined);
+  // Limpa o que estes testes criaram, para poderem rodar de novo — com
+  // contexto de tenant (as queries soltas antigas devolviam zero linhas sob
+  // RLS e ainda morriam na FK RESTRICT de `tenants`).
+  await limparTenantsDeValidacao().catch(() => undefined);
   await conexao.end();
 });
 
@@ -166,26 +195,47 @@ describe("validação contra Postgres real", () => {
     });
   });
 
-  describe("C3 — RLS está FORÇADA em todas as tabelas", () => {
-    it.runIf(PODE_RODAR)("relrowsecurity E relforcerowsecurity ligados", async () => {
-      const r = await conexao!.query(
-        `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity
-           FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-          WHERE n.nspname = current_schema() AND c.relkind = 'r'
-            AND c.relname NOT LIKE 'pg_%' AND c.relname <> '${"schema_migracoes"}'`,
-      );
-      const semForca = r.rows.filter((row) => row["relrowsecurity"] !== true);
-      const semForce = r.rows.filter((row) => row["relforcerowsecurity"] !== true);
-      registrar("C3 RLS forçada", semForca.length === 0 && semForce.length === 0, {
-        tabelas: r.rows.length,
-        semRrowsecurity: semForca.map((x) => x["relname"]),
-        semForceRowSecurity: semForce.map((x) => x["relname"]),
-      });
-      // `relrowsecurity` sem `relforcerowsecurity` deixa o dono da tabela
-      // (que é quem cria a migração) ler tudo. É o modo de falha silencioso.
-      expect(semForca).toEqual([]);
-      expect(semForce).toEqual([]);
-    });
+  describe("C3 — RLS está FORÇADA em toda tabela de tenant", () => {
+    it.runIf(PODE_RODAR)(
+      "toda tabela COM tenant_id tem RLS forçada; exceções são conhecidas",
+      async () => {
+        const r = await conexao!.query(
+          `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+                  EXISTS (
+                    SELECT 1 FROM pg_attribute a
+                     WHERE a.attrelid = c.oid AND a.attname = 'tenant_id'
+                       AND a.attnum > 0 AND NOT a.attisdropped
+                  ) AS tem_tenant
+             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = current_schema() AND c.relkind = 'r'
+              AND c.relname NOT LIKE 'pg_%' AND c.relname <> '${"schema_migracoes"}'`,
+        );
+        // O invariante real: TODA tabela que tem `tenant_id` está sob FORCE
+        // RLS. A primeira versão deste teste exigia RLS em TODAS as tabelas e
+        // nunca tinha rodado contra um banco — `tenants` (raiz do isolamento),
+        // `regras_fiscais` e `regras_casos_teste` (catálogo global, sem
+        // coluna `tenant_id`) não têm, por decisão de modelo: não há o que
+        // separar por tenant. Exigir RLS onde não há coluna falharia para
+        // sempre; a lista abaixo trava as exceções para que qualquer tabela
+        // NOVA sem RLS precise de decisão consciente.
+        const comTenant = r.rows.filter((row) => row["tem_tenant"] === true);
+        const semForca = comTenant.filter(
+          (row) => row["relrowsecurity"] !== true || row["relforcerowsecurity"] !== true,
+        );
+        registrar("C3 RLS forçada em tabelas com tenant_id", semForca.length === 0, {
+          tabelasComTenant: comTenant.length,
+          semForce: semForca.map((x) => x["relname"]),
+        });
+        expect(semForca.map((x) => x["relname"])).toEqual([]);
+
+        const semTenant = r.rows
+          .filter((row) => row["tem_tenant"] !== true)
+          .map((x) => String(x["relname"]))
+          .sort();
+        registrar("C3 exceções conhecidas (sem tenant_id)", true, { semTenant });
+        expect(semTenant).toEqual(["regras_casos_teste", "regras_fiscais", "tenants"]);
+      },
+    );
   });
 
   describe("C4 — isolamento real entre tenants", () => {
@@ -200,11 +250,25 @@ describe("validação contra Postgres real", () => {
         "INSERT INTO tenants (id, nome) VALUES ($1,'validacao-A'),($2,'validacao-B')",
         [tA, tB],
       );
+      // Cada empresa no SEU contexto de tenant: o WITH CHECK da política
+      // compara `tenant_id` com `tenant_atual()` — uma transação só tem um
+      // contexto, então não dá para inserir as duas na mesma.
+      await conexao!.query("BEGIN");
+      await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [tA]);
       await conexao!.query(
-        `INSERT INTO empresas (id, tenant_id, cnpj, razao_social)
-         VALUES ($1,$2,'99999999000101','Validacao A'),($3,$4,'99999999000202','Validacao B')`,
-        [eA, tA, eB, tB],
+        `INSERT INTO empresas (id, tenant_id, cnpj, razao_social, municipio, uf, regime_tributario)
+         VALUES ($1,$2,'99999999000101','Validacao A','Campinas','SP','simples_nacional')`,
+        [eA, tA],
       );
+      await conexao!.query("COMMIT");
+      await conexao!.query("BEGIN");
+      await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [tB]);
+      await conexao!.query(
+        `INSERT INTO empresas (id, tenant_id, cnpj, razao_social, municipio, uf, regime_tributario)
+         VALUES ($1,$2,'99999999000202','Validacao B','Campinas','SP','simples_nacional')`,
+        [eB, tB],
+      );
+      await conexao!.query("COMMIT");
 
       // Contexto do tenant A.
       await conexao!.query("BEGIN");
@@ -229,7 +293,18 @@ describe("validação contra Postgres real", () => {
       });
       expect(semContexto.rows).toEqual([]);
 
-      await conexao!.query("DELETE FROM tenants WHERE id = ANY($1)", [[tA, tB]]);
+      // Limpeza consciente do teste: empresa (com contexto) e depois tenant —
+      // nesta ordem, por causa da FK RESTRICT. O afterAll cobre resíduos.
+      for (const par of [
+        [tA, eA],
+        [tB, eB],
+      ] as const) {
+        await conexao!.query("BEGIN");
+        await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [par[0]]);
+        await conexao!.query("DELETE FROM empresas WHERE id = $1", [par[1]]);
+        await conexao!.query("COMMIT");
+        await conexao!.query("DELETE FROM tenants WHERE id = $1", [par[0]]);
+      }
     });
   });
 
@@ -268,31 +343,57 @@ describe("validação contra Postgres real", () => {
       const valor = (BigInt(2) ** BigInt(53) + BigInt(1)).toString();
       const t = "33333333-3333-4333-8333-333333333333";
       const e = "cccccccc-3333-4333-8333-cccccccccccc";
+      // O estabelecimento precisa EXISTIR e pertencer ao tenant: o trigger
+      // `validar_tenant_documento` compara o par antes de aceitar o documento.
+      // A primeira versão deste teste passava o id da empresa como
+      // estabelecimento — nunca tinha rodado contra um banco com o trigger.
+      const est = "dddddddd-3333-4333-8333-dddddddddddd";
 
       await conexao!.query("DELETE FROM tenants WHERE id = $1", [t]);
       await conexao!.query("INSERT INTO tenants (id, nome) VALUES ($1,'validacao-C6')", [t]);
-      await conexao!.query(
-        `INSERT INTO empresas (id, tenant_id, cnpj, razao_social)
-         VALUES ($1,$2,'99999999000303','Validacao C6')`,
-        [e, t],
-      );
-
+      // Empresa e estabelecimento com contexto de tenant (RLS WITH CHECK) —
+      // uma transação por tenant, como em C4.
       await conexao!.query("BEGIN");
       await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [t]);
       await conexao!.query(
-        `INSERT INTO documentos_fiscais
-           (id, tenant_id, empresa_id, estabelecimento_id, familia, modelo, serie,
-            numero, ambiente, estado, valor_total_centavos)
-         VALUES (gen_random_uuid(), $1, $2, $3, 'validacao-nfe', '55', '1', 1, 2,
-                 'simulacao', $4::bigint)`,
-        [t, e, e, valor],
+        `INSERT INTO empresas (id, tenant_id, cnpj, razao_social, municipio, uf, regime_tributario)
+         VALUES ($1,$2,'99999999000303','Validacao C6','Campinas','SP','simples_nacional')`,
+        [e, t],
       );
-      const lido = await conexao!.query(
-        `SELECT valor_total_centavos FROM documentos_fiscais
-          WHERE tenant_id = $1 AND familia = 'validacao-nfe'`,
-        [t],
+      await conexao!.query(
+        `INSERT INTO estabelecimentos (id, tenant_id, empresa_id, cnpj, municipio, uf, series, ambiente)
+         VALUES ($1,$2,$3,'99999999000404','Campinas','SP','{"55":1}'::jsonb, 2)`,
+        [est, t, e],
       );
       await conexao!.query("COMMIT");
+
+      // `familia` tem CHECK contra o catálogo ('nfe55', …): um valor próprio
+      // de teste como 'validacao-nfe' era rejeitado — mais um resto de teste
+      // que nunca tinha rodado contra o schema atual. A transação ganha
+      // ROLLBACK defensivo: um erro aqui não pode envenenar a conexão dos
+      // testes seguintes (C7 morria com "current transaction is aborted").
+      let lido: { rows: Record<string, unknown>[] };
+      await conexao!.query("BEGIN");
+      try {
+        await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [t]);
+        await conexao!.query(
+          `INSERT INTO documentos_fiscais
+             (id, tenant_id, empresa_id, estabelecimento_id, familia, modelo, serie,
+              numero, ambiente, estado, valor_total_centavos)
+           VALUES (gen_random_uuid(), $1, $2, $3, 'nfe55', '55', '1', 1, 2,
+                   'simulacao', $4::bigint)`,
+          [t, e, est, valor],
+        );
+        lido = await conexao!.query(
+          `SELECT valor_total_centavos FROM documentos_fiscais
+            WHERE tenant_id = $1 AND familia = 'nfe55'`,
+          [t],
+        );
+        await conexao!.query("COMMIT");
+      } catch (erro) {
+        await conexao!.query("ROLLBACK").catch(() => undefined);
+        throw erro;
+      }
 
       const cru = lido.rows[0]?.["valor_total_centavos"];
       const reconstruido = BigInt(String(cru));
@@ -307,6 +408,14 @@ describe("validação contra Postgres real", () => {
       expect(typeof cru).toBe("string");
       expect(reconstruido).toBe(BigInt(valor));
 
+      // Limpeza na ordem das FKs e com contexto (RLS): documentos,
+      // estabelecimento e empresa primeiro, tenant por último.
+      await conexao!.query("BEGIN");
+      await conexao!.query("SELECT set_config('app.tenant_id', $1, true)", [t]);
+      await conexao!.query("DELETE FROM documentos_fiscais WHERE tenant_id = $1", [t]);
+      await conexao!.query("DELETE FROM estabelecimentos WHERE tenant_id = $1", [t]);
+      await conexao!.query("DELETE FROM empresas WHERE tenant_id = $1", [t]);
+      await conexao!.query("COMMIT");
       await conexao!.query("DELETE FROM tenants WHERE id = $1", [t]);
     });
   });

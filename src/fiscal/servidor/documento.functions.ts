@@ -108,7 +108,10 @@ function falha(e: unknown): { ok: false; erro: string } {
 const FAMILIAS = ["nfe55", "nfce65", "nfse", "cte57", "cteos67", "mdfe58"] as const;
 
 const entradaCriar = z.object({
-  id: z.string().min(1).max(64),
+  // UUID, não string livre: as colunas `id`, `empresa_id` e
+  // `estabelecimento_id` são UUID no schema — um valor que não seja UUID só
+  // falharia lá no banco, com erro cru. A tela já envia `crypto.randomUUID()`.
+  id: z.string().uuid("Identificador do documento deve ser um UUID."),
   familia: z.enum(FAMILIAS),
   modelo: z.string().min(1).max(20).optional(),
   serie: z.string().min(1).max(3),
@@ -116,8 +119,8 @@ const entradaCriar = z.object({
   /** Total em centavos, como string — precisão integral. */
   valorTotalCentavos: z.string().regex(/^\d{1,18}$/, "Informe o total em centavos, só dígitos."),
   idempotencia: z.string().min(8).max(128),
-  empresaId: z.string().max(64).optional(),
-  estabelecimentoId: z.string().max(64).optional(),
+  empresaId: z.string().uuid("empresaId deve ser um UUID.").optional(),
+  estabelecimentoId: z.string().uuid("estabelecimentoId deve ser um UUID.").optional(),
 });
 
 const entradaListar = z.object({
@@ -126,7 +129,7 @@ const entradaListar = z.object({
 });
 
 const entradaTransicionar = z.object({
-  id: z.string().min(1).max(64),
+  id: z.string().uuid("Identificador do documento deve ser um UUID."),
   para: z.enum(["pre_validacao", "documento_gerado", "simulacao"]),
   detalhe: z.string().max(300).optional(),
 });
