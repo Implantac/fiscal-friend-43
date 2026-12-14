@@ -26,25 +26,30 @@ documentos fiscais eletrônicos autorizados.
 | Cabeçalhos de segurança | CSP, `X-Frame-Options`, `nosniff` aplicados por middleware |
 | Fluxo autenticado por HTTP | 8/8 passos verdes contra servidor real |
 | Simulador separado do domínio | `src/simulation/` não importa `src/fiscal/` |
+| Migrações e RLS contra Postgres real | CI job `postgres` + `validacao-postgres.test.ts` (C1–C9) e `sessao.postgres.test.ts` verdes em 14/12/2026 |
 
 ## 3. O que NÃO está provado — e é o que importa
 
-### 3.1 Nenhuma conexão com Postgres real jamais foi feita
+### 3.1 Conexão com Postgres real — RESOLVIDO (2026-12-14)
 
-Este é o elo não provado mais importante do projeto. Não há Postgres, Docker,
-`psql` ou `pg_ctl` neste ambiente de desenvolvimento, e nenhum foi instalado.
+Este era o elo não provado mais importante do projeto e **deixou de ser não
+provado**. Hoje a validação roda em dois lugares:
 
-Consequência: **as migrações 001 e 002 nunca foram aplicadas a uma instância
-real.** O RLS é configurado no schema, mas nunca foi exercitado por um banco de
-verdade. A suíte `src/fiscal/servidor/validacao-postgres.test.ts` (C1–C9)
-existe justamente para isso, e 13 dos seus testes são **pulados** sem
-`DATABASE_URL`.
+- **CI** (`.github/workflows/ci.yml`, job `postgres`): serviço `postgres:17`,
+  role `NOSUPERUSER` (superuser tem `BYPASSRLS` e invalidaria C1/C4), dono do
+  schema `public`, migrações aplicadas por `scripts/aplicar-migracoes.ts` e as
+  suítes `validacao-postgres.test.ts` + `sessao.postgres.test.ts` — verdes
+  desde o commit `4685145`.
+- **Local** (PostgreSQL real): mesma sequência executada em 14/12/2026 —
+  **13 passed | 3 skipped** em duas execuções seguidas, banco limpo ao final.
 
-Um defeito crítico já foi encontrado nesse caminho exatamente por leitura de
-código, não por execução: `buscarPorTokenHash` fazia `JOIN usuarios` sem
-contexto de tenant, o que sob RLS devolvia zero linhas e quebrava o login para
-todo token válido — com HTTP 200. Corrigido na Etapa 2.11. Mas **a correção
-também não foi verificada contra banco real.**
+O defeito crítico do login (`buscarPorTokenHash` com `JOIN usuarios` fora do
+contexto do tenant) foi encontrado por leitura de código na Etapa 2.11 e
+**hoje está verificado contra banco real** — a correção roda no CI.
+
+Ainda **sem** evidência: execução contra a instância do Lovable Cloud (o
+pooler em modo transação não foi observado sob concorrência) — ver
+`docs/validacao-postgres.md` §5.
 
 ### 3.2 Zero integração com SEFAZ ou provedor
 
@@ -134,8 +139,9 @@ Nenhuma dessas afirmações tem lastro no que está provado na seção 2.
 
 Em ordem de valor por esforço:
 
-1. **Aplicar as migrações e rodar a validação C1–C9** contra Postgres real.
-   Sem isso, o multi-tenant é desenho, não propriedade verificada.
+1. ~~**Aplicar as migrações e rodar a validação C1–C9** contra Postgres real~~
+   — **FEITO** em 14/12/2026 (CI + local; ver §3.1). O que resta é manter o
+   job verde e um dia exercitar o pooler do Lovable Cloud.
 2. **Regenerar `bun.lock`** com `bun install` onde bun existir.
 3. **Consultar documentação fiscal oficial** e promover a primeira regra de
    `candidata` a `validada`, pelo procedimento definido.
@@ -146,4 +152,4 @@ Em ordem de valor por esforço:
    idempotência e tratamento de timeout — nunca reemitindo após timeout.
 7. **Credenciamento e homologação** junto à SEFAZ.
 
-Os itens 1 e 2 são horas. Os itens 3 a 7 são o produto.
+Os itens 1 (concluído) e 2 são horas. Os itens 3 a 7 são o produto.

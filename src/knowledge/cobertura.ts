@@ -98,7 +98,7 @@ const CAPACIDADES_COMUNS: Capacidade[] = [
     area: "Multi-tenant e isolamento",
     nivel: "estrutural",
     realidade:
-      "RLS com `FORCE ROW LEVEL SECURITY` e contexto de tenant por transação; nunca exercido contra Postgres real.",
+      "RLS com `FORCE ROW LEVEL SECURITY` e contexto de tenant por transação; verificada contra Postgres real no CI (job `postgres`, 14/12/2026).",
   },
   {
     area: "XSD e assinatura digital",

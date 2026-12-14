@@ -1,35 +1,52 @@
 # Validação contra Postgres real
 
-**Este é o único elo da Etapa 2 sem evidência.** Nenhuma consulta jamais rodou
-contra um Postgres de verdade neste ambiente de desenvolvimento. Tudo o que
-existe sobre o executor é lógica testada contra repositórios falsos e contra o
-`pg-mem` — e o `pg-mem` **não implementa** Row-Level Security, triggers
-`plpgsql`, blocos `DO $$ … $$` nem `SET LOCAL`. Ou seja: as três coisas que mais
-importam neste schema são exatamente as que o emulador não faz.
+**Resolvido em 2026-12-14:** a suíte roda contra PostgreSQL **real** — no CI
+(job `postgres` de `.github/workflows/ci.yml`) e localmente — com migrações
+aplicadas de verdade. Resultado observado: **13 passed | 3 skipped** em duas
+execuções seguidas, banco limpo ao final. (Até essa data este documento dizia
+que "nenhuma consulta jamais rodou"; a afirmação era verdadeira e foi
+corrigida aqui.)
 
-Este documento transforma a lacuna em algo executável. A suíte é
-`src/fiscal/servidor/validacao-postgres.test.ts` e ela faz parte do gate: sem
-`DATABASE_URL`, ela é **PULADA e diz por quê** — nunca passa em silêncio.
+Por que exige Postgres de verdade: o `pg-mem` **não implementa** Row-Level
+Security, triggers `plpgsql`, blocos `DO $$ … $$` nem `SET LOCAL` — as três
+coisas que mais importam neste schema são exatamente as que o emulador não faz.
+
+A suíte é `src/fiscal/servidor/validacao-postgres.test.ts` e faz parte do
+gate: sem `DATABASE_URL`, ela é **PULADA e diz por quê** — nunca passa em
+silêncio.
 
 ---
 
 ## 1. Pré-requisito que decide se a validação vale alguma coisa
 
-Use o role **`postgres`**, via `SUPABASE_DB_URL` (Lovable Cloud) ou
-`DATABASE_URL`.
+Use um role **`NOSUPERUSER`** (o CI cria `ff_test`), via `DATABASE_URL`.
 
-**Nunca `service_role`.** O `service_role` tem `BYPASSRLS`: com ele a RLS
-simplesmente não executa, e _todos_ os testes de isolamento passariam por
-acidente. A verificação **C1 falha de propósito** se detectar `BYPASSRLS` — ela
-existe para impedir que uma conexão errada produza um resultado falso.
+**Nunca `service_role` — e nem `postgres`.** Ambos têm `BYPASSRLS` (superuser
+sempre tem): com eles a RLS não executa e _todos_ os testes de isolamento
+passariam por acidente. A verificação **C1 falha de propósito** se detectar
+`BYPASSRLS` — ela existe para impedir que uma conexão errada produza um
+resultado falso. (Esta é a razão pela qual o role não pode ser o `postgres` da
+instância, como este documento recomendava antes da primeira execução real.)
+
+Receita do CI — funciona igual localmente:
+
+```bash
+psql -c "CREATE ROLE ff_test LOGIN PASSWORD 'ff_test' NOSUPERUSER;" \
+     -c "CREATE DATABASE fiscal OWNER ff_test;"
+psql -d fiscal -c "ALTER SCHEMA public OWNER TO ff_test;"
+npx vite-node scripts/aplicar-migracoes.ts
+```
 
 ## 2. Como rodar
 
 ```bash
 cd /home/user/fiscal-friend-43
-DATABASE_URL='postgres://postgres:<senha>@<host>:5432/postgres' \
+DATABASE_URL='postgresql://ff_test:<senha>@<host>:5432/fiscal' \
   npx vitest run src/fiscal/servidor/validacao-postgres.test.ts
 ```
+
+No CI a sequência completa (role → banco → dono do schema → migrações →
+suítes) está no job `postgres` de `.github/workflows/ci.yml`.
 
 Se a instância exigir TLS com certificado não verificável (pooler do Supabase em
 alguns modos), acrescente:
@@ -95,7 +112,7 @@ Esta validação prova o schema e o isolamento. Não prova:
 
 | Falha                          | Leitura                                        | Ação                                                             |
 | ------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------- |
-| C1 com `bypassrls = true`      | Conexão errada                                 | Trocar para o role `postgres`. Não "corrigir" o teste.           |
+| C1 com `bypassrls = true`      | Conexão errada (superuser ou `service_role`)   | Trocar para role `NOSUPERUSER`. Não "corrigir" o teste.         |
 | C3 sem `relforcerowsecurity`   | A migração 001 não forçou a RLS                | Corrigir a migração, **não** o teste.                            |
 | C4 vendo linha de outro tenant | Isolamento quebrado                            | **Parar tudo.** Este é o defeito mais grave possível no produto. |
 | C6 devolvendo número           | `pg` configurado para parsear `bigint`         | Forçar leitura como string; nunca `Number()` em dinheiro.        |
@@ -103,6 +120,7 @@ Esta validação prova o schema e o isolamento. Não prova:
 
 ---
 
-**Resumo honesto:** enquanto a C4 não rodar contra uma instância real, a
-afirmação "multi-tenant com RLS forçada" é um **desenho**, não uma propriedade
-verificada do sistema.
+**Resumo honesto:** a C4 **rodou** contra instância real (CI e local,
+2026-12-14) — "multi-tenant com RLS forçada" é propriedade verificada, não
+desenho. Seguem **não** provados: o pooler em modo transação do Lovable Cloud
+sob concorrência, SSL contra endpoint real e comportamento em volume (seção 5).

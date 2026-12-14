@@ -733,6 +733,13 @@ que ninguém trate o gate verde como evidência de banco validado.
 afirmação "multi-tenant com RLS forçada" é um **desenho**, não uma propriedade
 verificada do sistema.
 
+> **Atualização (2026-12-14):** resolvido — a suíte roda contra Postgres real
+> no CI (job `postgres` de `.github/workflows/ci.yml`, verde desde o commit
+> `4685145`) e localmente (13 passed | 3 skipped, duas execuções, banco limpo).
+> C4 e demais verificações observadas contra instância real. As
+> "homologações pendentes" do Lovable Cloud (pooler em modo transação)
+> continuam em aberto.
+
 ### 9.16 Etapa 2.11 — o login que quebraria sob RLS (2026-10-15)
 
 Encontado ao revisar o código da validação da Etapa 2.10, não por teste.
