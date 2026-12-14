@@ -42,6 +42,47 @@ import { VERSAO_TABELAS } from "./tabelas";
 export const LIMITE_CORPO_BYTES = 5_000_000;
 export const MAXIMO_DOCUMENTOS_LOTE = 50;
 
+/**
+ * Lê o corpo com teto real de bytes, declarado ou não.
+ *
+ * A checagem de `content-length` é o caminho rápido, mas um corpo chunked (ou
+ * um header mentiroso) passaria por ela — e `request.text()` lê TUDO em
+ * memória antes de qualquer comparação. Aqui o stream é consumido com aborto
+ * progressivo: passou de `maximoBytes`, cancela e devolve `null`. Protege
+ * mesmo com token vazado (a leitura acontece pós-autenticação).
+ */
+export async function lerCorpoLimitado(
+  request: Request,
+  maximoBytes: number,
+): Promise<string | null> {
+  const stream = request.body;
+  if (!stream) return "";
+  const leitor = stream.getReader();
+  const pedacos: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maximoBytes) {
+      try {
+        await leitor.cancel();
+      } catch {
+        // stream já encerrado — nada a fazer
+      }
+      return null;
+    }
+    pedacos.push(value);
+  }
+  const buffer = new Uint8Array(total);
+  let deslocamento = 0;
+  for (const pedaco of pedacos) {
+    buffer.set(pedaco, deslocamento);
+    deslocamento += pedaco.byteLength;
+  }
+  return new TextDecoder().decode(buffer);
+}
+
 /** Versão do serviço, exposta no health check. */
 export const VERSAO_SERVICO = "1.3.1";
 
@@ -667,8 +708,10 @@ export async function atenderApiAuditoria(
     return comHeadersComuns(resposta, { ...base, ...headersLimite });
   }
 
-  const corpo = await request.text();
-  if (corpo.length > LIMITE_CORPO_BYTES) {
+  // Teto por leitura de stream (não só por header): chunked ou content-length
+  // mentiroso não conseguem passar 5 MB por memória.
+  const corpo = await lerCorpoLimitado(request, LIMITE_CORPO_BYTES);
+  if (corpo === null) {
     const resposta = erroJson(
       413,
       "CORPO_MUITO_GRANDE",

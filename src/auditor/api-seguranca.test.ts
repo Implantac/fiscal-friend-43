@@ -7,7 +7,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { atenderApiAuditoria, MAXIMO_DOCUMENTOS_LOTE } from "./api-handler";
+import {
+  atenderApiAuditoria,
+  lerCorpoLimitado,
+  LIMITE_CORPO_BYTES,
+  MAXIMO_DOCUMENTOS_LOTE,
+} from "./api-handler";
 import { criarLimitador, lerTokens, sha256Hex } from "@/lib/api-auth";
 import { AMOSTRAS_TRANSPORTE } from "./amostras-transporte";
 import { AMOSTRAS } from "./amostras";
@@ -451,5 +456,39 @@ describe("lote", () => {
     );
     expect(r.status).toBe(400);
     expect((await json(r)).erro.codigo).toBe("CORPO_INVALIDO");
+  });
+});
+
+describe("corpo com teto real de leitura", () => {
+  it("lerCorpoLimitado devolve o texto quando cabe", async () => {
+    const req = new Request("http://local/", { method: "POST", body: "<a/>" });
+    await expect(lerCorpoLimitado(req, 100)).resolves.toBe("<a/>");
+  });
+
+  it("lerCorpoLimitado aborta stream que excede o teto (sem content-length)", async () => {
+    const pedaco = new Uint8Array(200);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(pedaco);
+        controller.close();
+      },
+    });
+    const req = new Request("http://local/", {
+      method: "POST",
+      body: stream,
+      // undici exige `duplex` para corpo em stream; o tipo padrão não declara.
+      duplex: "half",
+    } as RequestInit & { duplex: "half" });
+    await expect(lerCorpoLimitado(req, 100)).resolves.toBeNull();
+  });
+
+  it("handler responde 413 para corpo acima de 5 MB", async () => {
+    const corpoGrande = "<x>" + "a".repeat(LIMITE_CORPO_BYTES);
+    const r = await atenderApiAuditoria(
+      pedido("/api/v1/auditoria", corpoGrande, { token: "tok-suporte" }),
+      configurarApi(),
+    );
+    expect(r.status).toBe(413);
+    expect((await json(r)).erro.codigo).toBe("CORPO_MUITO_GRANDE");
   });
 });
